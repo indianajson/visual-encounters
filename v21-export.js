@@ -320,7 +320,44 @@
         ].join('\n');
     }
 
+    // Shared by the V2.1 button and the offline package integration tests.
+    async function buildDropinBundle({JSZip,target,identity,data,lua,enemyDictionary,readResource,
+        includeMods=true,fullCatalog=false,extraModFiles=[]}) {
+        const scoped=target==='liberations';
+        const aliases=aliasesForMission(data);
+        const archive=new JSZip();
+        const baseFile=scoped?(aliases.includes('Powie2')?'mods/ezencounters-beta-base.zip':TEMPLATE_SOURCE):'mods/ezencounters.zip';
+        const base=await JSZip.loadAsync(await readResource(baseFile,true),{checkCRC32:true});
+        const entry=await base.file('entry.lua').async('string');
+        const catalog=packageAliases(entry);
+        for(const alias of aliases)if(!catalog.has(alias))throw Error('Unknown battle package alias '+alias);
+        const required=scoped&&fullCatalog?[...catalog]:aliases;
+        if(scoped)base.file('entry.lua',patchBattleEntry(entry,identity,required));
+        const battlePackage=scoped?identity.assetFile:PACKAGE_DIRECTORY+'ezencounters.zip';
+        archive.file(identity.encounterFile,lua);
+        archive.file(battlePackage,await base.generateAsync({type:'uint8array',compression:'DEFLATE'}));
+        const plan=collectModDownloads(required,enemyDictionary.map(e=>e.name==='AirMan'&&!scoped?
+            {...e,downloads:['com_louise_AirManV1.zip']}:e),localBattleAliases(entry));
+        const modReport={included:[],missing:[],unresolved:plan.unresolved,requiredHostedFiles:plan.files};
+        const extra=new Map(extraModFiles.map(file=>[file.name,file]));
+        for(const name of new Set([...(includeMods?plan.files:[]),...extra.keys()])){
+            if(!/^[\w.-]+\.zip$/.test(name)||PACKAGE_DIRECTORY+name===battlePackage)throw Error('Invalid: '+name);
+            let bytes;
+            try{bytes=extra.has(name)?await extra.get(name).arrayBuffer():await readResource('mods/'+encodeURIComponent(name),false)}
+            catch(_){throw Error('Character mod bundle incomplete: '+name)}
+            try{if(!(await JSZip.loadAsync(bytes,{checkCRC32:true})).file('entry.lua'))throw Error()}
+            catch(_){throw Error('Invalid: '+name)}
+            archive.file(PACKAGE_DIRECTORY+name,bytes);
+            modReport.included.push(name);
+        }
+        archive.file('EXPORT_MANIFEST_V21.json',JSON.stringify({target,battlePackage,modReport},null,2));
+        archive.file('INSTALL_V21_MISSION.md',installationNotes(identity,required,[],modReport,target)
+            +'\nCheck Tiled Bot Config references separately.\n');
+        return {archive,modReport,battlePackage};
+    }
+
     root.VisualEncountersV21 = {
+        buildDropinBundle,
         mapIdentity, aliasesForMission, packageAliases, patchBattleEntry,
         collectModDownloads, installationNotes, prepareTable,
         requiredAliasesForExport, localBattleAliases,

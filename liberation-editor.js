@@ -65,6 +65,19 @@
     function addStyles() {
         if (document.getElementById('nebulous-editor-styles')) return;
         const css = `
+            #ve-beta{margin:12px 0;padding:14px 18px;border:1px solid var(--ve-theme-line);border-radius:10px;background:var(--ve-theme-panel,#fff);color:var(--ve-theme-text,#213451)}
+            #ve-beta[hidden],#ve-nebulous-controls label[hidden],#ve-nebulous-controls [hidden][data-v21-note],#ve-beta-note[hidden]{display:none!important}
+            #ve-beta .beta-head,#ve-beta .beta-fields{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+            #ve-beta .beta-head{justify-content:space-between;font-size:14px}
+            #ve-beta .beta-fields{align-items:end;margin-top:10px}
+            #ve-beta label{display:grid;gap:5px;font-size:12px;font-weight:600}
+            #ve-beta input,#ve-beta select,#ve-beta button{margin:0;padding:7px 10px;border:1px solid var(--ve-theme-line);border-radius:6px;background:var(--ve-theme-soft);color:inherit;font-size:13px;max-width:100%}
+            #ve-beta input{width:100px}
+            #ve-beta button{cursor:pointer}
+            #ve-beta .beta-effect{border-top:1px solid var(--ve-theme-line);padding-top:8px;font-size:13px;align-items:center}
+            #ve-beta p,#ve-beta code{font-size:12px;color:var(--ve-theme-muted);overflow-wrap:anywhere}
+            #ve-beta p{margin:10px 0 0}
+
             #ve-main-tabs{display:flex;gap:8px;margin:0 0 14px;padding:10px;background:#292929;border-radius:6px;flex-wrap:wrap}
             #ve-main-tabs button,#ve-nebulous-controls button{border:0;border-radius:4px;padding:9px 14px;cursor:pointer;font-weight:600}
             #ve-main-tabs button{background:#555;color:#fff}#ve-main-tabs button.active{background:#1769d2}
@@ -478,9 +491,87 @@
         return variation[key];
     }
 
+    // Beta and V2.1 edit the same draft. Only the export adapter changes.
+    let beta = false;
+    let lastEntry, lastEnemy, lastSignature;
+    function renderBeta(force=false) {
+        const panel=document.getElementById('ve-beta');
+        if(!panel)return;
+        panel.hidden=!beta;
+        if(!beta)return;
+        document.getElementById('ve-full-catalog-package').closest('label').hidden=state.exportTarget!=='liberations';
+        const api=window.VisualEncountersBeta;
+        const row=activeEncounter();
+        const enemies=row?.enemies||[];
+        const signature=JSON.stringify([state.exportTarget,state.data.area_id,row?.name,enemies.map(e=>e.name),row?.positions]);
+        if(!force && lastEntry===row && signature===lastSignature && (!lastEnemy||enemies.includes(lastEnemy)))return;
+        if(row!==lastEntry||!enemies.includes(lastEnemy))lastEnemy=null;
+        lastEntry=row;lastSignature=signature;
+        const make=(tag,text,cls)=>el(tag,{text,class:cls});
+        const select=(id,opts,current,change)=>{
+            const input=el('select',{id,onChange:()=>change(input.value)});
+            for(const [v,label] of opts)input.add(new Option(label,v,false,String(current)===String(v)));
+            return input;
+        };
+        const field=(label,input)=>el('label',{},[label,input]);
+        const commit=()=>{persistNebulousWorkspace();renderBeta(true)};
+        const controls=make('div',null,'beta-fields');
+        const heading=make('div',null,'beta-head');
+        let file='Set the base area ID';
+        try{file=api.packageName(state.exportTarget,row||{enemies:[]},missionIdentity())}catch(_){}
+        heading.append(make('strong',row?'Battle rules · '+row.name:'Battle rules'),make('code',api.parsers[state.exportTarget]+'  /  '+file));
+        panel.replaceChildren(heading);
+        if(!row){ panel.append(make('p','Add an encounter or load an area Lua file to edit its effects.'));return; }
+        const who=select('beta-actor',[['','Whole encounter'],...enemies.map((e,i)=>{
+            const pos=row.positions?.flat().indexOf(i+1)??-1;
+            return [String(i),e.name+' · '+(pos<0?'Unplaced':String.fromCharCode(65+pos%6)+(1+Math.floor(pos/6)))];
+        })],lastEnemy?enemies.indexOf(lastEnemy):'',v=>{lastEnemy=v===''?null:enemies[+v];renderBeta(true)});
+        controls.append(field('Edit effects for',who));
+        const actor=lastEnemy||row;
+        if(lastEnemy){
+            const enemy=lastEnemy;
+            controls.append(field('Facing',select('beta-facing',api.facing.map(v=>[v,v.replace(/([a-z])([A-Z])/g,'$1 $2')]),enemy.facing||'Auto',v=>{enemy.facing=v;commit()})),
+              field('Native rank',select('beta-rank',[['','Use grid rank'],...Array.from({length:8},(_,n)=>[n,'Override · '+n])],enemy.rank_override??'',v=>{if(v==='')delete enemy.rank_override;else enemy.rank_override=+v;commit()})));
+        }
+        const names=api.effects.filter(n=>!lastEnemy||!n.startsWith('PLAYER_'));
+        const list=Array.isArray(actor.effects)?actor.effects:[];
+        const key=v=>typeof v==='string'?v:v?.name;
+        controls.append(field('Add effect',select('beta-add',[['','Choose an effect…'],...names.filter(n=>!list.some(v=>key(v)===n)).map(n=>[n,n.replaceAll('_',' ')])],'',v=>{
+            if(v){actor.effects=[...list,v];commit()}
+        })));
+        panel.append(controls);
+        if(actor.effects&&!Array.isArray(actor.effects))panel.append(el('button',{type:'button',text:'Clear malformed effects list',onClick:()=>{delete actor.effects;commit()}}));
+        list.forEach((item,i)=>{
+            const name=String(key(item)||'Invalid effect');
+            const line=make('div',null,'beta-fields beta-effect');
+            line.append(make('strong',name));
+            const spec=typeof item==='string'?{name}:item;
+            const number=(prop,label,hint)=>{
+                const input=el('input',{type:'number',min:1,step:1,placeholder:hint,value:spec?.[prop]==='battle'?'':spec?.[prop]??''});
+                input.onchange=()=>{
+                    const next={...spec};
+                    if(input.value==='')delete next[prop];else next[prop]=Number(input.value);
+                    list[i]=Object.keys(next).length===1?name:next;persistNebulousWorkspace();
+                    Object.assign(spec,next);if(input.value==='')delete spec[prop];
+                };
+                return field(label,input);
+            };
+            if(!names.includes(name)&&!(lastEnemy&&name.startsWith('ALL_')&&api.effects.includes(name)))line.append(make('span','Unsupported · remove before export'));
+            else if(name.endsWith('_FIRST_TURN'))line.append(make('span','First turn only'));
+            else {
+                if(/_(HP_BUG|REGEN)$/.test(name))line.append(number('amount','HP','1'),number('interval_frames','Interval (frames)','60'));
+                line.append(number('duration','Turns','Battle'));
+            }
+            line.append(el('button',{type:'button',text:'Remove',onClick:()=>{list.splice(i,1);commit()}}));
+            panel.append(line);
+        });
+        const summary=[row,...enemies].map((e,i)=>[i?'#'+i+' '+e.name:'Battle',e.effects]).filter(([,v])=>v?.length).map(([label,v])=>label+' × '+v.length);
+        panel.append(make('p',summary.join('   •   ')||'No effects applied. Choose Whole encounter for player or group effects.'));
+    }
+
     function updateTopTabs() {
         document.querySelectorAll('#ve-main-tabs button').forEach(button => {
-            button.classList.toggle('active', button.dataset.view === state.activeView);
+            button.classList.toggle('active', button.dataset.view === (beta ? "beta" : state.activeView));
         });
         document.getElementById('ve-legacy-view').hidden = state.activeView !== 'legacy';
         document.getElementById('ve-nebulous-view').hidden = state.activeView !== 'new';
@@ -715,6 +806,7 @@
     }
 
     function syncWorkspaceStatus() {
+        renderBeta();
         const workspace = document.querySelector((window.__veNebulousMode ? '#ve-nebulous-view' : '#ve-legacy-view') + ' .ve-workspace');
         if (!workspace) return;
         const active = config && config.encounters && config.encounters[currentVariationIndex];
@@ -754,6 +846,22 @@
             }
         }
 
+        const nextBeta=view==='beta';
+        if(nextBeta)view='new';
+        if(nextBeta!==beta){
+            beta=nextBeta;
+            document.querySelectorAll('[data-v21-note]').forEach(note=>note.hidden=beta);
+            document.getElementById('ve-dropin').textContent=beta?'Download Beta drop-in ZIP':'Download V2.1 drop-in ZIP';
+            const note=document.getElementById('ve-beta-note');
+            note.hidden=!beta;
+            document.getElementById('ve-full-catalog-package').closest('label').hidden=false;
+            updateTopTabs();
+            if(view===state.activeView){
+                renderBeta(true);
+                status(beta?'Beta export enabled for this draft.':'V2.1 export enabled. Beta-only fields stay in the draft.',true);
+                return;
+            }
+        }
         if (!['legacy', 'new', 'templates', 'attacks', 'settings'].includes(view) || view === state.activeView) return;
         const previous = state.activeView;
         if (previous === 'new') {
@@ -782,7 +890,7 @@
             state.legacyToolbar.hidden = false;
             setLegacyControlsForMode(true);
             refreshEditorForActiveData();
-            status('V2.1 battlefield ready. Select EZEncounters, Endless Runner, or Liberation export target.', true);
+            status((beta?'Beta':'V2.1')+' battlefield ready. Select EZEncounters, Endless Runner, or Liberation export target.', true);
         } else if (view === 'legacy') {
             restoreLegacyWorkspace();
             state.legacyContainer.hidden = false;
@@ -1309,7 +1417,7 @@ function validateEnemyRecords(entry) {
         return api.mapIdentity(state.data.area_id);
     }
 
-    function buildLua() {
+    function buildLua(snapshot) {
         const identity = missionIdentity();
         const api = window.VisualEncountersV21;
         if (state.activeView === 'new') {
@@ -1327,12 +1435,13 @@ function validateEnemyRecords(entry) {
             }
             validateEnemyRecords(entry);
         }));
-        const output = api.prepareTable(candidate, {
+        const output = (beta ? window.VisualEncountersBeta.prepare : api.prepareTable)(candidate, {
             target: state.exportTarget,
             manualDefaults: state.categoryBattlefieldDefaults,
             identity
         });
-        return '-- VisualEncounters V2.1: ' + api.TARGET_LABELS[state.exportTarget] + '\n'
+        if(snapshot)snapshot.output=output;
+        return '-- VisualEncounters '+(beta?'Beta':'V2.1')+': ' + api.TARGET_LABELS[state.exportTarget] + '\n'
             + '-- Base area: ' + identity.name + '\n'
             + '-- Generated encounter table; review any optional HP variants in the deployed character mods.\n\n'
             + 'return ' + serializeLua(output, 0) + '\n';
@@ -1351,60 +1460,20 @@ function validateEnemyRecords(entry) {
         const api = window.VisualEncountersV21;
         const identity = missionIdentity();
         const lua = buildLua();
-        const aliases = api.aliasesForMission(state.data);
-        const JSZip = await window.loadJSZip();
-        const bundle = new JSZip();
-        bundle.file(identity.encounterFile, lua);
-        const scoped = state.exportTarget === 'liberations';
-        const baseFile = scoped ? api.TEMPLATE_SOURCE : 'mods/ezencounters.zip';
-        const response = await fetch(window.veVersionedUrl ? window.veVersionedUrl(baseFile) : baseFile);
-        if (!response.ok) throw new Error('Missing current battle package: ' + baseFile + ' (HTTP ' + response.status + ')');
-        const base = await JSZip.loadAsync(await response.arrayBuffer());
-        const entry = base.file('entry.lua');
-        if (!entry) throw new Error(baseFile + ' lacks root entry.lua.');
-        const entryLua = await entry.async('string');
-        const configuredAliases = api.packageAliases(entryLua);
-        const unknown = aliases.filter(alias => !configuredAliases.has(alias));
-        if (unknown.length) throw new Error('Unknown battle package alias(es): ' + unknown.join(', '));
-        let battleAssetName;
-        const fullCatalogControl = document.getElementById('ve-full-catalog-package');
-        const useFullCatalog = scoped && !!(fullCatalogControl && fullCatalogControl.checked);
-        const requiredAliases = scoped ? api.requiredAliasesForExport(entryLua, aliases, useFullCatalog) : aliases;
-        if (scoped) {
-            base.file('entry.lua', api.patchBattleEntry(entryLua, identity, requiredAliases));
-            battleAssetName = identity.assetFile;
-        } else {
-            battleAssetName = api.PACKAGE_DIRECTORY + 'ezencounters.zip';
-        }
-        bundle.file(battleAssetName, await base.generateAsync({ type: 'blob' }));
-        const modPlan = api.collectModDownloads(requiredAliases, enemyDictionary,
-            scoped ? api.localBattleAliases(entryLua) : new Set());
-        const mods = { included: [], missing: [], unresolved: modPlan.unresolved };
-        const includeMods = document.getElementById('ve-bundle-mods');
-        if (includeMods && includeMods.checked) {
-            for (const filename of modPlan.files) {
-                try {
-                    const modUrl = 'mods/' + encodeURIComponent(filename);
-                    const modResponse = await fetch(window.veVersionedUrl ? window.veVersionedUrl(modUrl) : modUrl);
-                    if (!modResponse.ok) throw new Error('HTTP ' + modResponse.status);
-                    const bytes = await modResponse.arrayBuffer();
-                    if (!bytes.byteLength) throw new Error('empty file');
-                    bundle.file(api.PACKAGE_DIRECTORY + filename, bytes);
-                    mods.included.push(filename);
-                } catch (error) {
-                    console.warn('[V2.1 Export] Missing character ZIP', filename, error);
-                    mods.missing.push(filename);
-                }
+        const target=state.exportTarget;
+        const data=JSON.parse(JSON.stringify(state.data));
+        const includeMods=document.getElementById('ve-bundle-mods').checked;
+        const fullCatalog=document.getElementById('ve-full-catalog-package').checked;
+        const {archive,modReport:mods,battlePackage:battleAssetName}=await api.buildDropinBundle({
+            target,data,identity,lua,enemyDictionary,includeMods,fullCatalog,JSZip:await window.loadJSZip(),
+            async readResource(path){
+                const url=window.veVersionedUrl?window.veVersionedUrl(path):path;
+                const response=await fetch(url);
+                if(!response.ok)throw Error('Missing workshop file '+path);
+                return response.arrayBuffer();
             }
-        }
-        if (mods.missing.length) {
-            throw new Error('Cannot create complete mod bundle: ' + mods.missing.join(', ')
-                + '. Uncheck Include hosted character mod ZIPs if these mods are already installed on the server.');
-        }
-        bundle.file('INSTALL_V21_MISSION.md', api.installationNotes(identity, requiredAliases, [], mods, state.exportTarget)
-            + '\nDependency mode: ' + (useFullCatalog ? 'Full catalog' : 'Encounter aliases only') + '\n');
-        const blob = await bundle.generateAsync({ type: 'blob' });
-        downloadBlob(identity.slug + '-v21-' + state.exportTarget + '-dropin.zip', blob);
+        });
+        downloadBlob(identity.slug+'-v21-'+target+'-dropin.zip',await archive.generateAsync({type:'blob'}));
         const warning = mods.missing.length || mods.unresolved.length;
         status('Exported ' + identity.encounterFile + ' + ' + battleAssetName + '.'
             + (warning ? ' Review INSTALL_V21_MISSION.md for unresolved mods.' : ''), !warning);
@@ -1450,7 +1519,10 @@ function validateEnemyRecords(entry) {
         }
     }
 
-    function parseImportedLua(source) {
+    function parseImportedLua(source, betaImport=beta) {
+        // Recognize only the supplied Runner logging helper, never evaluate Lua.
+        if(betaImport)source=source.replace(/^local function log_encounter_results\(player_id, encounter_info, stats\)\r?\n[\s\S]*?^end[ \t]*\r?$/m,'')
+            .replace(/^[ \t]*results_callback\s*=\s*log_encounter_results,?[ \t]*\r?$/gm,'');
         const parsed = parseNebulousLiteralLua(source);
         if (Array.isArray(parsed.rewards) && parsed.rewards.length === 0) parsed.rewards = {};
         if (Array.isArray(parsed.enemy_rewards) && parsed.enemy_rewards.length === 0) parsed.enemy_rewards = {};
@@ -2288,12 +2360,31 @@ function validateEnemyRecords(entry) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
             try {
+                const source=await file.text();
+                const logging=beta&&/^local function log_encounter_results\(/m.test(source);
+                if(logging&&!window.confirm('Import Runner battle data without the log_encounter_results callback? Keep the original file if you need its logging code.'))return;
+                const data=parseImportedLua(source);
+                if(beta){
+                    const rows=SECTION_KEYS.flatMap(k=>data[k]);
+                    if(!rows.length)throw Error('Choose an area with encounters, special encounters or bosses.');
+                    rows.forEach(window.VisualEncountersBeta.expand);
+                    const first=rows[0];
+                    const parser=first?.parser;
+                    const mode=Object.keys(window.VisualEncountersBeta.parsers).find(k=>window.VisualEncountersBeta.parsers[k]===parser)
+                        || (logging||first?.path?.endsWith('/ezencounters-runner.zip')?'endless_runner':
+                        first?.path?.includes('/ezencounters-liberation-')?'liberations':first?.path?.endsWith('/ezencounters.zip')?'ezencounters':null);
+                    if(mode){
+                        const target=document.getElementById('ve-export-target');
+                        target.value=mode;target.dispatchEvent(new Event('change'));
+                    }
+                }
                 if (/^[A-Za-z0-9][A-Za-z0-9 _-]*\.lua$/.test(file.name) && file.name.toLowerCase() !== 'encounters.lua') {
                     state.data.area_id = file.name.slice(0, -4);
                     const nameInput = document.getElementById('ve-area-id');
                     if (nameInput) nameInput.value = state.data.area_id;
                 }
-                loadNebulousData(parseImportedLua(await file.text()));
+                loadNebulousData(data);
+                persistNebulousWorkspace();
             }
             catch (error) { status('Could not load Lua file: ' + error.message, false); }
             importInput.value = '';
@@ -2309,7 +2400,7 @@ function validateEnemyRecords(entry) {
             el('label', { class: 've-target-selector' }, [
                 'Export target',
                 el('select', { id: 've-export-target', onChange: event => {
-                    state.exportTarget = event.target.value;
+                    state.exportTarget = event.target.value; renderBeta(true);
                     const targetView = document.getElementById('ve-nebulous-view');
                     if (targetView) targetView.classList.toggle('ve-rewards-enabled', state.exportTarget !== 'liberations');
                     setLegacyControlsForMode(true);
@@ -2378,9 +2469,23 @@ function validateEnemyRecords(entry) {
                 refreshSectionTabs();
             } }, ['Add Encounter']),
             el('button', { type: 'button', onClick: () => importInput.click() }, ['Load Lua']),
-            el('button', { type: 'button', class: 've-action', onClick: async () => {
-                try { await exportV21Bundle(); }
-                catch (error) { console.error(error); status('V2.1 bundle export failed: ' + error.message, false); }
+            el('button', { type: 'button', id:'ve-dropin', class: 've-action', onClick: async () => {
+                const button=document.getElementById('ve-dropin');
+                button.disabled=true;
+                try {
+                    if(!beta){await exportV21Bundle();return}
+                    const identity=missionIdentity(),target=state.exportTarget,snapshot={};
+                    const lua=buildLua(snapshot);
+                    const blob=await window.VisualEncountersBeta.bundle({
+                        ...snapshot,identity,target,lua,dictionary:enemyDictionary,
+                        full:document.getElementById('ve-full-catalog-package').checked,
+                        include:document.getElementById('ve-bundle-mods').checked,
+                        progress:text=>status(text,true)
+                    });
+                    downloadBlob(identity.slug+'-beta-'+target+'-dropin.zip',blob);
+                    status('Beta package ready. See INSTALL_BETA.md inside the ZIP.',true);
+                } catch(error){status('Bundle export failed: '+error.message,false)}
+                finally{button.disabled=false}
             } }, ['Download V2.1 drop-in ZIP']),
             el('button', { type: 'button', onClick: () => {
                 try {
@@ -2816,6 +2921,7 @@ window.updateEnemyOnTile = function() {
         const tabs = el('nav', { id: 've-main-tabs', 'aria-label': 'Encounter editor modes' }, [
             el('button', { type: 'button', class: 'active', 'data-view': 'legacy', onClick: () => activateView('legacy') }, ['Legacy Format']),
             el('button', { type: 'button', 'data-view': 'new', onClick: () => activateView('new') }, ['V2.1 format']),
+            el('button', { type: 'button', 'data-view': 'beta', onClick: () => activateView('beta') }, ['Beta']),
             el('button', { type: 'button', 'data-view': 'templates', onClick: () => activateView('templates') }, ['Enemy Template Workshop']),
             el('button', { type: 'button', 'data-view': 'attacks', onClick: () => activateView('attacks') }, ['Attack Template Workshop']),
             el('button', { type: 'button', 'data-view': 'settings', onClick: () => activateView('settings') }, ['⚙ Settings'])
@@ -2829,7 +2935,7 @@ window.updateEnemyOnTile = function() {
         const controls = buildNebulousControls();
         controls.querySelector('#ve-area-id').addEventListener('input', event => {
             state.data.area_id = event.target.value;
-            if (window.__veNebulousMode) saveToLocalStorage();
+            if (window.__veNebulousMode) {saveToLocalStorage();renderBeta();}
         });
         const targetSelect = controls.querySelector('#ve-export-target');
         if (targetSelect) targetSelect.value = state.exportTarget;
@@ -2888,7 +2994,11 @@ window.updateEnemyOnTile = function() {
             const section = controls.querySelector('#' + id);
             if (section) globalPanel.appendChild(section);
         }
-        controls.after(globalPanel);
+        controls.querySelectorAll('.ve-small-help,.ve-schema-note').forEach(n=>{
+            if(/V2.1|^Default: require/.test(n.textContent))n.dataset.v21Note='1';
+        });
+        controls.append(el('p',{id:'ve-beta-note',hidden:'',class:'ve-schema-note',text:'Beta shares the V2.1 draft. Use Beta export to retain effects, facing and parser selection. Liberation uses a mission ZIP with no rewards. Runner uses its compact ZIP when eligible. Shared ZIPs require their full character catalogs. Attack direction and damage multipliers depend on character support.'}));
+        controls.after(el('section',{id:'ve-beta',hidden:''}),globalPanel);
         nebulous.appendChild(statusNode);
 
         state.legacyLoadInput = document.getElementById('load-file');
@@ -2901,7 +3011,7 @@ window.updateEnemyOnTile = function() {
     }
 
     window.VisualEncountersEditorDiagnostics = {
-        templateModule, serializeLua, normalizeEncounter, validFreedomTurns,
+        templateModule, serializeLua, parseImportedLua, normalizeEncounter, validFreedomTurns,
         migrateLegacyEnemyAttackFields, migrateLegacyAttackBotAnimations,
         requiredCustomAttackTemplates
     };
