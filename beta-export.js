@@ -96,12 +96,11 @@ async function bundle({output,identity,target,lua,dictionary,full,include,progre
         'Back up shared packages before replacing them. Restart the server after deployment.', '',identity.encounterFile,''];
     if(target==='liberations'){
         manifest.push('## Liberation setup','','Match the encounter names in Tiled and deploy any required Bot Config and enemy templates.',
-            'For a new map on servers with INVINCIBLE_PACKAGES, add the following entry once in scripts/ezlibs-custom/nebulous-liberations/liberations/player_session.lua if missing. This allows the overworld reward to carry into PvE. Authored effects are independent.',
-            '', '```lua','    ["'+identity.zipName+'"] = true,','```','');
+            'Restart after deployment. The server checks encounter_manifest.json during the package scan.', '');
     }
     for(const [name,used] of plans){
         const scoped=target==='liberations';
-        const {zip,bytes}=await fetchZip(scoped?'ezencounters-beta-base.zip':name,Zip);
+        const {zip}=await fetchZip(scoped?'ezencounters-beta-base.zip':name,Zip);
         let entry=await zip.file('entry.lua').async('string');
         for(const path of ['core/battlefield','random_scenario','parsers/registry','parsers/standard','parsers/random','parsers/liberation','parsers/endless_runner','effects/manager','effects/registry','effects/universal-components']){
             if(!zip.file(path+'.lua'))throw Error(name+' lacks '+path+'.lua');
@@ -118,7 +117,15 @@ async function bundle({output,identity,target,lua,dictionary,full,include,progre
             {...e,downloads:['com_louise_AirManV1.zip']}:e),api.localBattleAliases(entry));
         if(plan.unresolved.length)throw Error('Missing character mapping for '+plan.unresolved.join(', '));
         plan.files.forEach(f=>dependencies.add(f));
-        result.file(api.PACKAGE_DIRECTORY+name,scoped?await zip.generateAsync({type:'uint8array',compression:'DEFLATE'}):bytes);
+        const packageName=entry.match(/local package_name\s*=\s*"([A-Za-z0-9_]+)"/)?.[1];
+        if(!packageName||!entry.includes('invincibility_revision=5')||!entry.includes('no_battle_rewards'))
+            throw Error('Unexpected shared battle build in '+name);
+        const record={version:1,filename:name,package_id:'com.keristero.mob.'+packageName,
+            build:'beta-rev5',parsers:['standard','liberation','endless_runner','random'],
+            aliases:[...required].sort(),dependencies:[...plan.files].sort(),effects,
+            field:{width:6,height:3,teams:true,obstacles:true},suppress_rewards:true};
+        zip.file('encounter_manifest.json',JSON.stringify(record,null,2));
+        result.file(api.PACKAGE_DIRECTORY+name,await zip.generateAsync({type:'uint8array',compression:'DEFLATE'}));
         manifest.push('## '+name,'','Required aliases ('+required.length+')','',required.sort().join(', '),'');
     }
     const files=[...dependencies].sort();
