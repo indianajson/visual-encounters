@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VisualEncounters Editor — v5dfa107fccbf2738</title> <!-- VE_SITE_TITLE -->
+    <title>VisualEncounters Editor — v7697c0b14a21bc82</title> <!-- VE_SITE_TITLE -->
     <!-- VE_RELEASE_BOOTSTRAP_START: updated by tools/update_site_version.py -->
     <script>
     (function () {
       'use strict';
       // This value is generated from the site's published assets at release time.
-      const CURRENT_BUILD = "5dfa107fccbf2738"; // VE_SITE_BUILD
+      const CURRENT_BUILD = "7697c0b14a21bc82"; // VE_SITE_BUILD
       window.VE_SITE_BUILD = CURRENT_BUILD;
 
       // Version assets fetched on demand (e.g. mod ZIPs); unchanged cached
@@ -421,7 +421,7 @@
         #ve-encounter-mode-settings select:disabled { opacity: .65; cursor: not-allowed; }
     </style>
     <link href="vendor/select2.min.css" rel="stylesheet" />
-    <link id="ve-shared-theme-styles" rel="stylesheet" href="visual-theme.css?v=2a5e7d89bb5dd306" />
+    <link id="ve-shared-theme-styles" rel="stylesheet" href="visual-theme.css?v=7fddc84ecd4b9dc3" />
 </head>
 <body>
     <div class="toolbar">
@@ -2402,7 +2402,8 @@ async function downloadModFiles() {
                 progress.text(`Downloading ${filename}... (${i + 1}/${downloads.length})`);
                 progress.css('width', `${(i / downloads.length) * 100}%`);
 
-                const response = await fetch(window.veVersionedUrl ? window.veVersionedUrl(url) : url);
+                const sharedBytes = window.VEShared.stableAsset(filename);
+                const response = sharedBytes ? new Response(await sharedBytes) : await fetch(window.veVersionedUrl ? window.veVersionedUrl(url) : url);
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
                 const blob = await response.blob();
                 if (!blob.size) throw new Error('Downloaded file was empty');
@@ -4649,8 +4650,8 @@ $(document).ready(function() {
 <link rel="stylesheet" href="attack-workshop.css?v=ed262d6d54d30ee3">
 <script src="beta-export.js?v=0adb3e2ffac94796"></script>
 <script src="attack-workshop.js?v=b63e7299a4b38136"></script>
-<script src="shared-build.js?v=243942cce6f8ba92"></script>
-<script src="combat-editor.js?v=29e66391cccc67d4"></script>
+<script src="shared-build.js?v=e430b2520c98f9dc"></script>
+<script src="combat-editor.js?v=3913ffa9ecb85820"></script>
 <script src="liberation-editor.js?v=e09872be0e0ac656"></script>
 </body>
 </html>

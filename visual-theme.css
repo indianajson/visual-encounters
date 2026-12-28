@@ -228,3 +228,9 @@ body.dark-mode .select2-container--default .select2-results__option--highlighted
 #ve-combat .cw-package summary{font-weight:600;cursor:pointer;padding:5px 0;overflow-wrap:anywhere}
 #ve-combat .cw-package .cw-report{max-height:280px;overflow:auto}
 #ve-combat .cw-report details{font-size:13px;border-bottom:1px solid var(--ve-theme-line)}
+
+#ve-combat .cw-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:10px;margin:16px 0}
+#ve-combat .cw-cards button{text-align:left;min-height:86px;padding:12px;font-weight:700;white-space:normal}
+#ve-combat .cw-cards small{display:block;margin-top:6px;line-height:1.45;font-weight:400}
+#ve-combat details{border-top:1px solid var(--ve-theme-line);margin-top:16px;padding:14px 0}
+#ve-combat summary{cursor:pointer;font-weight:600}

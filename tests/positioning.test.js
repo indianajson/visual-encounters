@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+global.window={}; require('../combat-editor.js');
+const {resolve,catalog}=window.VECombat;
+assert.equal(Object.keys(catalog.base).length,15);
+assert.equal(Object.keys(catalog.bots).length,131);
+for(const name of Object.keys(catalog.base))assert(resolve({'Base Attack':name}).stages.length);
+const a={'Base Attack':'Swordy','OW Follow Up':'AirMan'};
+const p=resolve(a,{Spawns:'ShadeMan'});
+assert.equal(p.positioning,'Ambush');assert(p.go_back);assert.equal(p.detection,10);
+assert.equal(p.stages.length,4);assert.equal(p.stages[1].damage,15);
+assert.equal(resolve({...a,'OW Positioning':'Stationary'},{Spawns:'ShadeMan'}).movement.mode,'stationary');
+assert(!resolve({...a,'OW Recovery':'Stay'},{Spawns:'ShadeMan'}).go_back);
+assert.equal(resolve(a,{Spawns:'Bladia'}).positioning,'Target');
+assert.equal(resolve(a,{Spawns:'Roll'}).positioning,'Adjacent');
+console.log('PASS combat catalog, movement inheritance and follow-up');
