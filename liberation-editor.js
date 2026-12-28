@@ -613,6 +613,7 @@
         panel.append(make('p',summary.join('   •   ')||'No effects applied. Choose Whole encounter for player or group effects.'));
     }
 
+    let showCombat;
     function updateTopTabs() {
         const stable=['legacy','templates','attacks'].includes(state.activeView);
         document.getElementById('ve-stable-tools').hidden=!stable;
@@ -626,6 +627,7 @@
         document.getElementById('ve-template-view').hidden = state.activeView !== 'templates';
         document.getElementById('ve-attack-view').hidden = state.activeView !== 'attacks';
         document.getElementById('ve-settings-view').hidden = state.activeView !== 'settings';
+        showCombat?.(beta);
     }
 
     function activateSection(section) {
@@ -2986,6 +2988,13 @@ window.updateEnemyOnTile = function() {
         controls.after(developer,el('section',{id:'ve-beta',hidden:''}),globalPanel);
         for(const event of ['input','change','click'])nebulous.addEventListener(event,refreshDeveloper);
         nebulous.appendChild(statusNode);
+        const combatNav=el('nav',{id:'ve-beta-tools','aria-label':'Beta tools',hidden:''});
+        const combatView=el('section',{id:'ve-combat',hidden:''});
+        tools.after(combatNav);
+        nebulous.after(combatView);
+        showCombat=window.VECombat.mount(combatNav,combatView,nebulous,()=>
+            SECTION_KEYS.flatMap(key=>(state.data[key]||[]).map(entry=>entry.name)));
+
 
         state.legacyLoadInput = document.getElementById('load-file');
         // Start with empty Nebulous categories. The user's legacy configuration

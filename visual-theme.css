@@ -174,10 +174,39 @@ body.dark-mode .select2-container--default .select2-results__option--highlighted
   background-color:var(--ve-control-hover-bg) !important;
   color:var(--ve-control-popup-text) !important;
 }
-#ve-stable-tools {display:flex;flex-wrap:wrap;gap:5px;padding:7px clamp(14px,3vw,38px);background:#192840}
-#ve-stable-tools[hidden],#ve-developer[hidden]{display:none!important}
-#ve-stable-tools button {font:inherit;font-size:14px;font-weight:600;color:#cfddf4;background:transparent;border:0;border-radius:6px;padding:8px 13px;margin:0;cursor:pointer}
-#ve-stable-tools button:is(:hover,.active){color:white;background:#304c74}
+:is(#ve-stable-tools,#ve-beta-tools) {display:flex;flex-wrap:wrap;gap:5px;padding:7px clamp(14px,3vw,38px);background:#192840}
+:is(#ve-stable-tools,#ve-beta-tools)[hidden],#ve-developer[hidden]{display:none!important}
+:is(#ve-stable-tools,#ve-beta-tools) button {font:inherit;font-size:14px;font-weight:600;color:#cfddf4;background:transparent;border:0;border-radius:6px;padding:8px 13px;margin:0;cursor:pointer}
+:is(#ve-stable-tools,#ve-beta-tools) button:is(:hover,.active){color:white;background:#304c74}
 #ve-developer{margin:12px 0;background:#122038;color:#f2f7ff;border-radius:10px;padding:16px;min-width:0}
 #ve-developer pre{font:13px/1.55 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#94e5d7}
 #ve-values{max-height:36vh;overflow:auto;padding:12px;background:#0b1526;border-radius:6px;margin-bottom:0;color:#d6e6ff!important}
+#ve-combat[hidden],#ve-combat [hidden]{display:none!important}
+#ve-combat{color:var(--ve-theme-text);background:var(--ve-theme-page);padding:16px clamp(12px,2vw,32px);font:14px/1.45 system-ui,sans-serif;min-height:80vh}
+#ve-combat *{box-sizing:border-box;min-width:0}
+#ve-combat .cw-body{display:grid;grid-template-columns:minmax(210px,1fr) minmax(370px,2fr) minmax(250px,1.23fr);gap:15px;align-items:start;margin-top:14px}
+#ve-combat .cw-body>*,#ve-combat>.cw-row{padding:16px;background:var(--ve-theme-panel);border:1px solid var(--ve-theme-line);border-radius:12px}
+#ve-combat aside{position:sticky;top:10px;max-height:88vh;overflow:auto}
+#ve-combat .cw-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#ve-combat h2{font-size:18px;margin:0 auto 0 0}
+#ve-combat h3{font-size:14px;margin:17px 0 10px;border-top:1px solid var(--ve-theme-line);padding-top:12px;overflow-wrap:anywhere}
+#ve-combat aside h3:first-child{border:none;padding-top:0;margin-top:0}
+#ve-combat :is(button,input,select){padding:8px 10px;border:1px solid var(--ve-theme-line);border-radius:6px;color:var(--ve-theme-text);background:var(--ve-theme-soft);font:inherit;max-width:100%;margin:0}
+#ve-combat :is(input:not([type=checkbox]),select){width:100%;height:38px}
+#ve-combat button{cursor:pointer;font-weight:600;font-size:13px;overflow-wrap:anywhere}
+#ve-combat button:hover,#ve-combat .cw-selected{background:var(--ve-theme-accent);border-color:var(--ve-theme-blue)}
+#ve-combat button.cw-primary{background:#225dc5;color:white;border-color:#225dc5}
+#ve-combat .cw-list button{display:block;text-align:left;width:100%;margin-top:7px}
+#ve-combat :is(small,p,.cw-status){display:block;font-weight:400;font-size:13px;color:var(--ve-theme-muted);overflow-wrap:anywhere}
+#ve-combat .cw-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#ve-combat label{display:grid;gap:4px;align-content:start;font:600 13px/1.4 system-ui,sans-serif;margin:0}
+#ve-combat .cw-dev{display:flex;align-items:center;gap:8px;margin-left:auto}
+#ve-combat .cw-link{display:block;border:0;background:transparent;text-align:left;padding:4px;color:var(--ve-theme-blue)}
+#ve-combat .cw-mask{background:#132540;padding:14px 2px;border-radius:8px;margin-top:10px}
+#ve-combat .cw-mask div{display:flex;justify-content:center;gap:2px;margin:2px auto}
+#ve-combat .cw-mask i{width:min(5.4%,23px);aspect-ratio:1;border-radius:2px;background:#2e4562}
+#ve-combat .cw-mask .hit{background:#ffb949;box-shadow:inset 0 -3px #ea8325}
+#ve-combat pre{padding:12px;background:#102139;color:#b2f2e5;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace;border-radius:6px;max-height:45vh;overflow:auto}
+#ve-combat .cw-warn{color:var(--ve-theme-danger)}
+@media(max-width:940px){#ve-combat .cw-body{grid-template-columns:1fr}#ve-combat aside{position:static;max-height:none}#ve-combat aside:first-child{max-height:220px}}
+@media(max-width:490px){#ve-combat .cw-fields{grid-template-columns:1fr}}

@@ -24,6 +24,23 @@ Liberations suppress battle rewards and default to three Freedom turns. The runt
 
 The importer reads data tables without executing Lua. It asks before dropping the known Runner logging callback. Keep any custom functions separately. For the initial DEBUGLIB migration use the matching server patch, which preserves the original area file's layout.
 
+## Beta mission tools
+
+Open **Beta → Bots → Open TMX / project** and select the actual mission map from the server's areas folder. Use the search field to find the name, template or numeric ID of a point. Edits stay in the open page while switching tabs. Download before closing the page.
+
+- **Bots** edits Bot Config points. Choose one of the 131 registered overworld templates, HP, healing, rank, movement, targeting, effects and scales. Select an existing attack in each slot or use **Create and link Attack 1**. Choose First Valid or Cycle. Configured attacks activate the server’s patterned attack AI. A bot-wide damage value overrides individual values.
+- **Attacks** builds Attack Config points from AirMan, Cannodumb, Piranha, Quaker or Swordy. Edit the mask, targeting, motion, effect, timing and damage. Switch between telegraph and stages for local mask previews. Each linked bot can override the base profile. The preview excludes terrain, runtime facing and mission defaults.
+- **Encounter configs** links the mission to named battles or weighted pools with up to nine entries. Load the area Lua in Encounter editor to populate name suggestions.
+- **Panel links** connects placed Boss Dark Panels, Dark Holes and buffed viruses to bot and encounter configs. Existing links can be shared. Duplicate a config and change the link for a single panel to isolate edits.
+- **Defaults** assigns a fallback Bot Config for all enemies or a category. Placed values take precedence over bot values, then category and global defaults.
+- **Show developer information** displays the selected point's serialized XML plus available bot metadata and computed profiles. The area encounter editor shows the exact Lua separately.
+
+**Download TMX** exports the map with its existing filename. Back up the original before placing the copy in the same server folder so relative assets still resolve. New points are placed above the map on an existing object layer. You may reposition config points in Tiled. The editor does not move existing panels. If you changed area encounters too, export their Lua separately.
+
+**New project** starts a portable set of configs. Save as JSON, then open the destination TMX and import the JSON to append configs with remapped IDs. Link them to panels before saving the map. A JSON project is editor data, not a server asset.
+
+These tools use the existing CombatAPI and Nebulous Liberations schemas from server(3).zip. They configure registered templates and profiles. New Lua AI implementations, original animation assets and additional base profile registrations require separate server work. Stable's older template and combat pack formats remain separate.
+
 ## Maintenance
 
 Run `python tools/update_site_version.py` before publishing. Run each tests/*.test.js with Node. v21-export.js contains shared schema validation only. No separate V2.1 package generator is required.
