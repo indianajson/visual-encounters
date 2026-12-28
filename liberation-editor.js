@@ -903,6 +903,7 @@
             switchCatalog(beta);
         }
         if (!['legacy', 'new', 'templates', 'attacks', 'settings'].includes(view) || view === state.activeView) return;
+        syncArea();
         const previous = state.activeView;
         if (previous === 'new') {
             state.data[state.activeSection] = config.encounters;
@@ -968,6 +969,7 @@
         }
 
         function primitive(item) {
+            if(item===runnerCallback)return 'log_encounter_results';
             if (item === null || item === undefined) return 'nil';
             if (typeof item === 'string') return luaString(item);
             if (typeof item === 'number') {
@@ -1457,17 +1459,88 @@ function validateEnemyRecords(entry) {
         return api.mapIdentity(state.data.area_id);
     }
 
-    function buildLua(snapshot) {
-        const identity = missionIdentity();
-        const api = window.VisualEncountersV21;
-        if (state.activeView === 'new') {
-            state.data[state.activeSection] = config.encounters;
-            state.data.minimum_steps_before_encounter = config.minimum_steps_before_encounter;
-            state.data.encounter_chance_per_step = config.encounter_chance_per_step;
+    // Server workspaces keep one independent encounter draft per exact area ID.
+    const runnerCallback=Symbol('log_encounter_results');
+    let bound=null, detached=null, switching=false;
+    function captureArea(){
+        if(state.activeView==='new'){
+            state.data[state.activeSection]=config.encounters;
+            state.data.minimum_steps_before_encounter=config.minimum_steps_before_encounter;
+            state.data.encounter_chance_per_step=config.encounter_chance_per_step;
         }
+        return {data:state.data,target:state.exportTarget,defaults:state.categoryBattlefieldDefaults,
+            section:state.activeSection,index:currentVariationIndex};
+    }
+    function fingerprint(d){return JSON.stringify([d.data,d.target,d.defaults])}
+    function syncArea(){
+        if(!bound||switching||state.activeView!=='new')return;
+        Object.assign(bound,captureArea());
+        bound.signature=fingerprint(bound);
+        bound.edited=bound.signature!==bound.initial;
+        bound.dirty=bound.signature!==bound.saved;
+    }
+    function areaDraft(name,source,mission){
+        const data=source===undefined?{encounters:[],special_encounters:[],bosses:[],minimum_steps_before_encounter:80,encounter_chance_per_step:0.05}:parseImportedLua(source,true);
+        const rows=SECTION_KEYS.flatMap(k=>data[k]);
+        if(source!==undefined&&!rows.length&&!/\b(?:encounters|special_encounters|bosses)\s*=\s*\{/.test(source))throw Error('No area encounter table');
+        const helper=source?.match(/^local function log_encounter_results\(player_id, encounter_info, stats\)\r?\n[\s\S]*?^end[ \t]*\r?$/m)?.[0];
+        if(helper && (source.match(/results_callback\s*=\s*log_encounter_results/g)||[]).length!==rows.length)
+            throw Error('Mixed callbacks require manual review');
+        const parser=rows.find(r=>r.parser)?.parser;
+        const target=Object.keys(window.VisualEncountersBeta.parsers).find(k=>window.VisualEncountersBeta.parsers[k]===parser)
+            ||(helper||name==='endless-runner'?'endless_runner':mission||rows.some(r=>r.path?.includes('/ezencounters-liberation-'))?'liberations':'ezencounters');
+        for(const k of SECTION_KEYS)data[k]=data[k].map(row=>{
+            window.VisualEncountersBeta.expand(row);
+            const entry=normalizeEncounter(row);
+            if(helper)entry._runnerLog=true;
+            return entry;
+        });
+        data.area_id=name;
+        const d={name,data,target,helper,source,section:SECTION_KEYS.find(k=>data[k].length)||'encounters',index:0,
+            defaults:{encounters:false,special_encounters:false,bosses:false}};
+        d.initial=d.saved=d.signature=fingerprint(d);
+        return d;
+    }
+    function bindArea(next){
+        if(next===bound)return;
+        syncArea();
+        if(!bound)detached=captureArea();
+        const d=next||detached;
+        switching=true;
+        try{
+            bound=next;
+            state.data=d.data;state.exportTarget=d.target;state.categoryBattlefieldDefaults=d.defaults;state.activeSection=d.section;
+            state.selectedEnemyRewardAlias='';state.selectedEnemyRewardRank='default';
+            const input=document.getElementById('ve-area-id');
+            input.closest('label').hidden=!!next;
+            input.value=d.data.area_id||'';input.readOnly=!!next;
+            document.getElementById('ve-load-lua').style.display=next?'none':'';
+            document.getElementById('ve-project-source').textContent=next?
+                ('encounters/'+d.name+'.lua'+(d.error?' • Read-only · '+d.error:d.source===undefined?' • New area draft':' • Server folder')):'';
+            config={minimum_steps_before_encounter:d.data.minimum_steps_before_encounter,
+                encounter_chance_per_step:d.data.encounter_chance_per_step,encounters:d.data[d.section]};
+            const target=document.getElementById('ve-export-target');
+            target.value=d.target;
+            document.getElementById('ve-nebulous-view').classList.toggle('ve-rewards-enabled',d.target!=='liberations');
+            document.getElementById('ve-target-note').textContent=window.VisualEncountersV21.TARGET_DESCRIPTIONS[d.target];
+            lastEnemy=lastEntry=lastSignature=null;
+            setLegacyControlsForMode(true);refreshEditorForActiveData();
+            if(d.index>0&&d.index<config.encounters.length)selectVariation(d.index);
+            renderBeta(true);
+            status(next?'Area selected · '+d.name:'Standalone encounter draft',true);
+            if(next&&!next.opened){next.opened=true;next.initial=next.saved=next.signature=fingerprint(next)}
+        }finally{switching=false}
+    }
+    const areaEditor={create:areaDraft,bind:bindArea,sync:syncArea,write:d=>buildLua(null,d)};
+
+    function buildLua(snapshot,draft){
+        const d=draft||{...bound,...captureArea()};
+        if(d.error)throw Error(d.error);
+        const api=window.VisualEncountersV21;
+        const identity=api.mapIdentity(d.data.area_id);
         // Normalize a COPY; never silently wipe imported rewards or persistent
         // fields when producing a Liberation-only export.
-        const candidate = JSON.parse(JSON.stringify(state.data));
+        const candidate = JSON.parse(JSON.stringify(d.data));
         SECTION_KEYS.forEach(section => (candidate[section] || []).forEach(entry => {
             compactEnemyReferences(entry);
             if (!Array.isArray(entry.player_positions)) {
@@ -1476,15 +1549,18 @@ function validateEnemyRecords(entry) {
             validateEnemyRecords(entry);
         }));
         const output = window.VisualEncountersBeta.prepare(candidate, {
-            target: state.exportTarget,
-            manualDefaults: state.categoryBattlefieldDefaults,
+            target: d.target,
+            manualDefaults: d.defaults,
             identity
         });
+        if(d.helper)for(const k of SECTION_KEYS)output[k].forEach((row,i)=>{
+            if(candidate[k][i]._runnerLog)row.results_callback=runnerCallback;
+        });
         if(snapshot)snapshot.output=output;
-        return '-- VisualEncounters '+'Beta'+': ' + api.TARGET_LABELS[state.exportTarget] + '\n'
+        return '-- VisualEncounters '+'Beta'+': ' + api.TARGET_LABELS[d.target] + '\n'
             + '-- Base area: ' + identity.name + '\n'
             + '-- Generated encounter table; review any optional HP variants in the deployed character mods.\n\n'
-            + 'return ' + serializeLua(output, 0) + '\n';
+            + (d.helper?d.helper+'\n\n':'') + 'return ' + serializeLua(output, 0) + '\n';
     }
 
     function downloadBlob(filename, content) {
@@ -2408,6 +2484,7 @@ function validateEnemyRecords(entry) {
         });
         return el('div', { id: 've-nebulous-controls' }, [
             tabs,
+            el('strong',{id:'ve-project-source'}),
             el('label', { class: 've-mission-name' }, [
                 'Tiled Area / Encounter Filename (without .tmx)',
                 el('input', { id: 've-area-id', type: 'text', placeholder: 'e.g. LiberationEasyMode',
@@ -2480,7 +2557,7 @@ function validateEnemyRecords(entry) {
                 addNewVariation(sanitized);
                 refreshSectionTabs();
             } }, ['Add Encounter']),
-            el('button', { type: 'button', onClick: () => importInput.click() }, ['Load Lua']),
+            el('button', { id:'ve-load-lua', type: 'button', onClick: () => importInput.click() }, ['Load Lua']),
             el('button', { type: 'button', id:'ve-dropin', class: 've-action', onClick: async () => {
                 const button=document.getElementById('ve-dropin');
                 button.disabled=true;
@@ -2848,9 +2925,12 @@ window.updateEnemyOnTile = function() {
             state.data.encounter_chance_per_step = config.encounter_chance_per_step;
         }
         try {
+            if(switching)return;
+            syncArea();
+            const workspace=bound?detached:{data:state.data,target:state.exportTarget,defaults:state.categoryBattlefieldDefaults};
             localStorage.setItem('nebulousEncounterConfig', JSON.stringify({
-                ...state.data, exportTarget: state.exportTarget,
-                categoryBattlefieldDefaults: state.categoryBattlefieldDefaults,
+                ...workspace.data, exportTarget:workspace.target,
+                categoryBattlefieldDefaults:workspace.defaults,
                 templates: state.templates, attackTemplates: state.attackTemplates
             }));
         } catch (error) {
@@ -2993,7 +3073,7 @@ window.updateEnemyOnTile = function() {
         tools.after(combatNav);
         nebulous.after(combatView);
         showCombat=window.VECombat.mount(combatNav,combatView,nebulous,()=>
-            SECTION_KEYS.flatMap(key=>(state.data[key]||[]).map(entry=>entry.name)));
+            SECTION_KEYS.flatMap(key=>(state.data[key]||[]).map(entry=>entry.name)),areaEditor);
 
 
         state.legacyLoadInput = document.getElementById('load-file');

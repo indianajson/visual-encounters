@@ -217,3 +217,6 @@ body.dark-mode .select2-container--default .select2-results__option--highlighted
 #ve-combat .cw-status{overflow-wrap:anywhere}
 @media(max-width:1160px){#ve-combat .cw-project{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:720px){#ve-combat .cw-project{grid-template-columns:repeat(2,minmax(0,1fr))}#ve-combat .cw-project :is(span,#cw-map){grid-column:1/-1}}
+#ve-project-source:empty {display:none}
+#ve-project-source {font:600 12px/1.5 monospace;overflow-wrap:anywhere;color:var(--ve-theme-muted);max-width:360px}
+#cw-area-script {width:min(260px,75vw)}
