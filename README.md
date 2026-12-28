@@ -12,7 +12,7 @@ The original format, load/save controls, rank lists, mod downloads and battle gr
 2. Choose Encounters, Special Encounters or Boss Encounters. Add an encounter and edit its grid. Manual mode exports team, terrain and obstacle grids. Automatic mode keeps enemy and player positions and leaves terrain generation to the runtime.
 3. Battle rules apply to the whole fight or an individual enemy. Authored ranks 1–8 map to native ranks 0–7. An explicit native override takes priority. Character support for ranks and effects varies. Imported placeholder modifiers are preserved.
 4. Turn on **Show developer information** to see exact Lua, the active package, enemy IDs and native ranks. When validation fails the panel labels the unfinished draft as JSON. Preview values precede Tiled and runtime overrides.
-5. **Download area ZIP** writes only `encounters/<BaseArea>.lua`. Extract it at the server root or use **Lua only**. Back up your original area definition. The existing server handles package registration and character preloading.
+5. Return to **Project → Download shared bundle** to build one battle package for the entire server. Use **Lua only** for an individual script.
 
 | Target | Parser | Battle package |
 | --- | --- | --- |
@@ -32,25 +32,14 @@ Open the server root containing both `areas/` and `encounters/`. Processing stay
 - **Export changes** writes edited TMX and Lua files at their original server paths. **Export maps + Lua** includes unchanged maps and recognized encounter tables as well. These ZIPs exclude server programs, assets, project metadata and helper scripts. Back up the originals before applying changes.
 - Server drafts stay in memory. Export before reloading, closing or switching servers. The standalone Lua editor remains available before opening a server.
 
-The importer reads literal tables and local table references without executing Lua. Unsupported scripts are reported in Project and excluded from batch exports. The root rewards.lua helper is skipped. The supplied Endless Runner logging helper is retained in server workspace exports. Regenerating a changed area uses the supported Beta schema and can change formatting or omit custom fields. Unedited area scripts keep their original source. For the initial DEBUGLIB migration use the matching shared-package server patch.
+The importer reads literal tables and local table references without executing Lua. Unsupported scripts are reported in Project and excluded from batch exports. The root rewards.lua helper is skipped. The supplied Endless Runner logging helper is retained in server workspace exports. Regenerating a changed area uses the supported Beta schema and can change formatting or omit custom fields. Unedited scripts retain their source except for migration of old DEBUGLIB package references to the shared package and Liberation parser.
 
-## Beta mission tools
+## One shared package for all areas
 
-Open **Beta → Project**, choose a server and select a mission map. Switch to **Bots**. Use the search field to find the name, template or numeric ID of a point. Edits stay in the open page while switching tabs. Download before closing the page.
+**Download shared bundle** includes area Lua files, one ezencounters.zip, the required character ZIPs, installation notes and Shared_Encounter_Report.json. **ezencounters.zip only** is for servers that already have the providers and current scripts installed. Export changed maps separately.
 
-- **Bots** edits Bot Config points. Choose one of the 131 registered overworld templates, HP, healing, rank, movement, targeting, effects and scales. Select an existing attack in each slot or use **Create and link Attack 1**. Choose First Valid or Cycle. Configured attacks activate the server’s patterned attack AI. A bot-wide damage value overrides individual values.
-- **Attacks** builds Attack Config points from AirMan, Cannodumb, Piranha, Quaker or Swordy. Edit the mask, targeting, motion, effect, timing and damage. Switch between telegraph and stages for local mask previews. Each linked bot can override the base profile. The preview excludes terrain, runtime facing and mission defaults.
-- **Encounter configs** links the mission to named battles or weighted pools with up to nine entries. Load the area Lua in Encounter editor to populate name suggestions.
-- **Panel links** connects placed Boss Dark Panels, Dark Holes and buffed viruses to bot and encounter configs. Existing links can be shared. Duplicate a config and change the link for a single panel to isolate edits.
-- **Defaults** assigns a fallback Bot Config for all enemies or a category. Placed values take precedence over bot values, then category and global defaults.
-- **Show developer information** displays the selected point's serialized XML plus available bot metadata and computed profiles. The area encounter editor shows the exact Lua separately.
+The builder combines normal, special and boss encounters across all recognized scripts, including Lua-only areas and current edits. It also checks the NPC event and tournament NPC scripts when available. Review the reference list before disabling scripted dependencies. Dynamic Lua and other custom battle calls need manual review. DEBUGLIB itself uses much of the catalog, including Mettaur.
 
-**Download TMX** exports the map with its existing filename. Back up the original before placing the copy in the same server folder so relative assets still resolve. New points are placed above the map on an existing object layer. You may reposition config points in Tiled. The editor does not move existing panels. Use **Export changes** to download both map and Lua edits together.
+Only referenced aliases are registered. A single provider ZIP can supply several characters and is copied intact once. The editor prefers the imported server assets and has an offline copy from server(3).zip for missing packages. The report lists any fallback files. The runtime retains its weather, effects, scaling, HP and parser logic.
 
-**New draft** starts a portable set of configs. Save as JSON, then open the destination server, select the map and choose **Import combat configs** to append configs with remapped IDs. Link them to panels before saving the map. A JSON project is editor data, not a server asset.
-
-These tools use the existing CombatAPI and Nebulous Liberations schemas from server(3).zip. They configure registered templates and profiles. New Lua AI implementations, original animation assets and additional base profile registrations require separate server work. Stable's older template and combat pack formats remain separate.
-
-## Maintenance
-
-Run `python tools/update_site_version.py` before publishing. Run each tests/*.test.js with Node. v21-export.js contains shared schema validation only. No separate V2.1 package generator is required.
+When available, **Preload registered providers only** disables standalone join downloads and **Include sprite scale fixes** supplies body animation hints in the scale registry. Review those two Lua files if your server has customizations. Back up the server, extract the bundle at its root, leave the inner ZIPs compressed and restart. Extraction leaves existing files in place. Check independent mod references before removing any old packages.

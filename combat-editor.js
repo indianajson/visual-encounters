@@ -125,6 +125,7 @@ function mount(nav,root,grid,encounters,areaEditor){
   if(k==='grid')refreshAreaSelect();
   if(o)selected[k]=id(o);
   for(const b of nav.children){b.classList.toggle('active',b.dataset.tool===k);b.setAttribute('aria-pressed',b.dataset.tool===k)}
+  refreshPackage();
   root.hidden=k==='grid';grid.hidden=k!=='grid';
   if(k!=='grid'){find.value='';dev.checked=gridDev.checked;render()}
  }
@@ -270,7 +271,83 @@ function mount(nav,root,grid,encounters,areaEditor){
   if(d.map){filter.selectedIndex=0;search.value='';choices();activate(d.map)}
   else{orphan=d;areaEditor.bind(d);refreshAreaSelect()}
  };
+ // A shared package belongs to the entire workspace. The area search and
+ // current category never filter the dependency list.
+ let assets=null,useScripts=true,limitPreload=true,problems=[];
+ const shared=window.VEShared;
+ const panel=element('section',null,'cw-package'),summaryLine=element('strong'),details=element('details'),report=element('div',null,'cw-report');
+ const bundle=button('Download shared bundle',()=>publish(false),'cw-primary');
+ const bare=button('ezencounters.zip only',()=>publish(true));
+ const include=element('input'),limit=element('input'),scaleHints=element('input');
+ scaleHints.type='checkbox';scaleHints.checked=true;
+ const scaleLabel=element('label','Include sprite scale fixes','cw-dev');
+ scaleLabel.prepend(scaleHints);scaleHints.onchange=()=>refreshPackage();
+ include.type=limit.type='checkbox';
+ const includeLabel=element('label','Include detected NPC and tournament battles','cw-dev');
+ const limitLabel=element('label','Preload registered providers only','cw-dev');
+ includeLabel.prepend(include);limitLabel.prepend(limit);
+ const toolbar=element('div',null,'cw-row'),output=element('p');
+ output.setAttribute('role','status');
+ const query=element('input');query.type='search';query.placeholder='Find an enemy, area or ZIP';
+ details.append(element('summary','Review enemy registrations and required mods'),query,report);
+ toolbar.append(bundle,bare,includeLabel,limitLabel,scaleLabel);
+ panel.append(element('h3','Shared battle package · all areas'),summaryLine,toolbar,output,details);
+ panel.hidden=true;
+ const roster=()=>{
+  if(problems.length)throw Error('Resolve the following import errors before packaging: '+problems.join(' / '));
+  return shared.plan(drafts.values(),useScripts?assets.scripted:new Map());
+ };
+ function refreshPackage(){
+  panel.hidden=tab!=='project'||!maps.size;
+  if(panel.hidden)return;
+  include.checked=useScripts;limit.checked=limitPreload;
+  includeLabel.hidden=!assets.scripted.size;
+  scaleLabel.hidden=!assets.registry;
+  limitLabel.hidden=!/\binclude_standalone\s*=\s*true\b/.test(assets.preload||'');
+  try{
+   const p=roster();
+   summaryLine.textContent=p.areas.length+' area tables · '+p.battles+' battles · '+p.aliases.length+' enemies · '+p.files.length+' mod ZIPs';
+   bundle.disabled=bare.disabled=busy||!p.aliases.length;
+   output.textContent='The bundle includes all area Lua files, one ezencounters.zip and the required mods. Maps stay separate.'+
+     (limitLabel.hidden||!limitPreload?'':' The bundle also sets include_standalone to false in preload_config.lua.')+(scaleHints.checked&&assets.registry?' Includes updated scale_registry.lua.':'');
+   query.oninput=()=>{
+    report.replaceChildren();
+    const term=query.value.trim().toLowerCase();
+    for(const alias of p.aliases){
+     const sources=[...p.used.get(alias)],mod=shared.providers[alias]||'Embedded in ezencounters.zip';
+     if(![alias,mod,...sources].join(' ').toLowerCase().includes(term))continue;
+     const line=element('details');
+     line.append(element('summary',alias+' · '+mod+' · '+sources.length+' references'),element('pre',sources.sort().join('\n')));
+     report.append(line);
+    }
+   };
+   details.ontoggle=()=>{if(details.open)query.oninput()};
+   if(details.open)query.oninput();
+  }catch(e){summaryLine.textContent='Bundle unavailable';output.textContent=e.message;bundle.disabled=bare.disabled=true;report.replaceChildren();details.ontoggle=null}
+ }
+ include.onchange=()=>{useScripts=include.checked;refreshPackage()};
+ limit.onchange=()=>{limitPreload=limit.checked;refreshPackage()};
+ async function publish(only){
+  if(busy)return;
+  busy=true;
+  bundle.disabled=bare.disabled=include.disabled=scaleHints.disabled=limit.disabled=true;
+  try{
+   remember();
+   const selection=roster();
+   const write=selection.areas.map(d=>({name:d.name,lua:shared.route(d,d.edited?areaEditor.write(d):d.source)}));
+   const result=await shared.build({selection,assets,only,write,limitPreload:limitPreload&&!limitLabel.hidden,scaleHints:scaleHints.checked&&!!assets.registry,
+    progress:text=>output.textContent=text});
+   download(only?'ezencounters.zip':'Shared_Encounters.zip',result);
+   output.textContent=only?'Shared battle ZIP exported. Install its provider ZIPs separately.':'Shared bundle ready. Review Shared_Encounter_Report.json for the exact enemy list.';
+  }catch(e){output.textContent='Build stopped · '+e.message}
+  finally{busy=false;bundle.disabled=bare.disabled=include.disabled=scaleHints.disabled=limit.disabled=false}
+ }
+ document.getElementById('ve-dropin').addEventListener('click',event=>{
+  if(!maps.size)return;
+  event.stopImmediatePropagation();show('project');panel.scrollIntoView({block:'nearest'});bundle.focus();
+ },true);
  function overview(){
+  refreshPackage();
   side.replaceChildren();form.replaceChildren();preview.replaceChildren();
   const matches=matching();
   side.append(element('h2','Areas · '+matches.length));
@@ -340,25 +417,26 @@ function mount(nav,root,grid,encounters,areaEditor){
   const issues=[];
   try{
    const entries=[];
-   function add(path,read){
+   function add(path,read,bytes){
     path=path.replaceAll('\\','/').replace(/^(\.\/)+/,'');
-    if(!/\.(tmx|tiled-project|lua)$/i.test(path)||/(^|\/)__MACOSX\/|(^|\/)\._/.test(path))return;
+    if(!/\.(tmx|tiled-project|lua|zip)$/i.test(path)||/(^|\/)__MACOSX\/|(^|\/)\._/.test(path))return;
     if(/^(\/|[a-z]:)|(^|\/)\.\.(\/|$)/i.test(path))throw Error('Unsafe project path.');
-    entries.push({path,read});
+    entries.push({path,read,bytes});
    }
    if(folder){
-    for(const f of files)add(f.webkitRelativePath.replace(/^[^/]+\//,''),()=>f.text());
+    for(const f of files)add(f.webkitRelativePath.replace(/^[^/]+\//,''),()=>f.text(),async()=>new Uint8Array(await f.arrayBuffer()));
    }else{
     const f=files[0];
     if(!/\.zip$/i.test(f.name))throw Error('Select a server ZIP.');
     message('Reading '+f.name+'…');
     const z=await window.JSZip.loadAsync(f);
-    for(const e of Object.values(z.files))if(!e.dir)add(e.name,()=>e.async('string'));
+    for(const e of Object.values(z.files))if(!e.dir)add(e.name,()=>e.async('string'),()=>e.async('uint8array'));
    }
    const prefixes=new Set(entries.map(e=>e.path.match(/^(.*?)(?:areas\/[^]*\.tmx)$/i)?.[1]).filter(p=>p!==undefined&&(!p||p.endsWith('/'))));
    const prefix=prefixes.has('')?'':prefixes.size===1&&!folder?[...prefixes][0]:null;
    if(prefix===null)throw Error('Choose the server root containing areas/ and encounters/.');
    const local=entries.filter(e=>e.path.startsWith(prefix)).map(e=>({...e,path:e.path.slice(prefix.length)}));
+   const nextAssets=await shared.sources(local);
    const projects=local.filter(e=>/\.tiled-project$/i.test(e.path)).sort((a,b)=>a.path.split('/').length-b.path.split('/').length||a.path.localeCompare(b.path));
    let nextProject=null;
    if(projects.length){
@@ -401,11 +479,14 @@ function mount(nav,root,grid,encounters,areaEditor){
    if(nav.hidden)throw Error('Return to Beta and reopen the server to finish loading.');
    if(unsaved()&&!confirm('Replace this server workspace and discard unsaved edits? Export first to keep them.'))return;
    maps=new Map([...incoming].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})));
+   assets=nextAssets;useScripts=true;limitPreload=true;
+   problems=issues.filter(x=>x.startsWith('encounters/'));
+   document.getElementById('ve-dropin').textContent='Shared package · all areas';
    drafts=scripts;project=nextProject;notes=issues;activePath='';orphan=null;
    search.value='';filter.selectedIndex=0;
    const start=[...maps.values()].find(m=>m.combat&&hasLua(m))||[...maps.values()].find(hasLua)||maps.values().next().value;
    tab='project';activate(start.path);show('project');choices();message(issues.length?issues.length+' import notes • see Project':'Server loaded');
-  }catch(e){message(e.message)}finally{busy=false}
+  }catch(e){message(e.message)}finally{busy=false;refreshPackage()}
  }
  directory.onchange=()=>{const files=[...directory.files];directory.value='';loadFiles(files,true)};
  const xmlText=d=>'<?xml version="1.0" encoding="UTF-8"?>\n'+serialize(d).replace(/^<\?xml\s[^?]*\?>\s*/,'');
@@ -427,7 +508,7 @@ function mount(nav,root,grid,encounters,areaEditor){
    const saved=[];
    for(const d of tables){
     path='encounters/'+d.name+'.lua';
-    const lua=d.edited?areaEditor.write(d):d.source;
+    const lua=shared.route(d,d.edited?areaEditor.write(d):d.source);
     zip.file(path,lua);saved.push([d,d.signature]);
    }
    message('Packing '+rows.length+' maps and '+tables.length+' scripts…');
@@ -465,11 +546,12 @@ function mount(nav,root,grid,encounters,areaEditor){
  row.append(button('Open server folder',()=>directory.click(),'cw-primary'),directory,button('Open server ZIP',()=>picker.click()),picker,saveButton,
     button('Import combat configs',()=>configInput.click()),configInput,button('New draft',()=>{
   if(unsaved()&&!confirm('Discard unsaved changes?'))return;
-  areaEditor.bind(null);drafts.clear();orphan=null;maps.clear();project=null;activePath='';notes=[];search.value='';filter.selectedIndex=0;selector.replaceChildren();
+  document.getElementById('ve-dropin').textContent='Download area ZIP';
+  assets=null;problems=[];areaEditor.bind(null);drafts.clear();orphan=null;maps.clear();project=null;activePath='';notes=[];search.value='';filter.selectedIndex=0;selector.replaceChildren();
   doc=parse('<map nextobjectid="1"><objectgroup id="1" name="Combat"/></map>');file='';selected={};dirty=false;index();show('bot');message()
  }),status,label);
  find.placeholder='Filter by name, template or ID';find.oninput=drawList;
- side.append(find,items);body.append(side,form,preview);root.append(row,bar,body);message();
+ side.append(find,items);body.append(side,form,preview);root.append(row,bar,panel,body);message();
  function drawList(){
   const q=find.value.toLowerCase(),all=list(tab),active=current();
   items.replaceChildren();
