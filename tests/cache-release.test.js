@@ -17,9 +17,7 @@ for (const filename of ['v21-export.js', 'beta-export.js', 'liberation-editor.js
   const fingerprint = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, filename))).digest('hex').slice(0, 16);
   assert.ok(html.includes(`src="${filename}?v=${fingerprint}"`), `${filename} has the latest hash`);
 }
-const lib = fs.readFileSync(path.join(root, 'liberation-editor.js'), 'utf8');
-assert.match(lib, /window\.veVersionedUrl\(path\)/);
-assert.match(fs.readFileSync(path.join(root,'beta-export.js'),'utf8'), /root\.veVersionedUrl\(url\)/);
+assert.doesNotMatch(fs.readFileSync(path.join(root,'beta-export.js'),'utf8'), /fetch\(/);
 assert.match(html, /window\.veVersionedUrl\(url\)/);
 const match = html.match(/<!-- VE_RELEASE_BOOTSTRAP_START[^>]*-->\s*<script>([\s\S]*?)<\/script>/);
 assert.ok(match, 'release bootstrap exists');

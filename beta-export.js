@@ -4,7 +4,140 @@
 const api=root.VisualEncountersV21;
 const categories=['encounters','special_encounters','bosses'];
 const parsers={liberations:'liberation',ezencounters:'standard',endless_runner:'endless_runner'};
-const runner=new Set(['Boomer','WindBox','Quaker','Fishy']);
+// Extracted from the two deployed entry.lua enemy_packages tables.
+const shared={
+  "Colonel": "com.OFC.char.EXE5-037-Colonel1",
+  "ShadeManDawn": "com.Dawn.Enemy.Shademan",
+  "ShadowManPoN": "com.OFC.char.EXEPoN-025-ShadowMan",
+  "GregarBeast": "com.OFC.char.EXE6-051-GregarBeast1",
+  "ElementMan": "com.OFC.char.EXE6-045-ElementMan1",
+  "BurnerMan": "com.OFC.char.EXE4-038-BurnerMan1",
+  "Gobby": "mob.realms.rey.navi.000.gobby",
+  "Yuki": "com.alrysc.enemy.YukiEnemy",
+  "Yumeko": "com.alrysc.enemy.YumekoEnemy",
+  "VolcanoMan": "com.alrysc.enemy.VolcanoManEnemy",
+  "DreamMeraru": "com.OFC.char.EXEPoN-018-DreamMeraru",
+  "DreamRapia": "com.OFC.char.EXEPoN-018-DreamLapia",
+  "DreamBolt": "com.OFC.char.EXEPoN-018-DreamBolt",
+  "DreamMoss": "com.OFC.char.EXEPoN-018-DreamMoss",
+  "Sparky": "com.OFC.char.EXEPoN-014-Yura",
+  "Yurayura": "com.OFC.char.EXEPoN-014-Yurayura",
+  "Yurarion": "com.OFC.char.EXEPoN-014-Yurarion",
+  "Dharma": "com.OFC.char.EXEPoN-011-Dharma",
+  "Dharga": "com.OFC.char.EXEPoN-011-Dharga",
+  "Dhardara": "com.OFC.char.EXEPoN-011-Dhardara",
+  "KillPlant": "com.OFC.char.EXEPoN-010-KillPlant",
+  "KillWeed": "com.OFC.char.EXEPoN-010-KillWeed",
+  "KillFlower": "com.OFC.char.EXEPoN-010-KillFlower",
+  "Beetank": "com.OFC.char.EXEPoN-007-Kabutank",
+  "SwapLight": "hoov.enemy.swaplight",
+  "QuickMan": "com.louise.enemy.Quickman",
+  "HeelNavi": "com.louise.enemy.HeelNavi",
+  "CircusMan": "com.louise.enemy.CircusMan",
+  "RayCannon": "com.alrysc.enemy.RayCannon_enemy",
+  "ShadeMan": "com.keristero.char.ShadeMan.EZLiberation",
+  "Kogasa": "com.alrysc.enemy.KogasaEnemy",
+  "Juraigon": "com.alrysc.enemy.juraigonVirus",
+  "CutMan": "com.louise.enemy.Cutman",
+  "AirMan": "com.louise_enemy_AirManV1",
+  "SwordyEl": "mob.realms.rey.virus.009.swordy",
+  "StarMan": "com.OFC.char.EXE45-036-StarMan1",
+  "Alpha": "com.OFC.char.EXE3-061-Proto",
+  "Bark": "com.louise.enemy.Bark",
+  "Basher": "com.EXE3.Basher.Enemy",
+  "BigBrute": "com.keristero.char.BigBrute",
+  "Bladia2": "com.EXE5.Bladia.Enemy2",
+  "Bladia3": "com.EXE5.Bladia.Enemy3",
+  "Bladia4": "com.EXE5.Bladia.Enemy4",
+  "Bladia5": "com.EXE5.Bladia.Enemy5",
+  "Bladia6": "com.EXE5.Bladia.Enemy6",
+  "Bladia": "com.EXE5.Bladia.Enemy1",
+  "BlastMan": "com.Thor.enemy.BlastMan_V1",
+  "BombCorn": "com.louise.enemy.Corn.BombCorn",
+  "Boomer": "com.louise.enemy.Boomer",
+  "Bugtank": "com.louise.enemy.Bugtank",
+  "Cacter": "com.discord.Konstinople#7692.enemy.cacter",
+  "Cactikil": "com.discord.Konstinople#7692.enemy.cactikil",
+  "Cactroll": "com.discord.Konstinople#7692.enemy.cactroll",
+  "Canodumb": "com.discord.Konstinople#7692.enemy.canodumb",
+  "Canosmart": "com.dawn.enemy.canosmart",
+  "Catack": "com.Dawn.Requested.Enemy.Catack",
+  "Champy": "com.keristero.char.Champy",
+  "ChefVirus": "com.alrysc.enemy.ChefVirusEnemy",
+  "Chimpy": "com.keristero.char.Chimpy",
+  "Chumpy": "com.keristero.char.Chumpy",
+  "CirCrush": "com.louise.enemy.CirCrush",
+  "CirKill": "com.louise.enemy.CirKill",
+  "CirSmash": "com.louise.enemy.CirSmash",
+  "ColdHead": "com.louise.enemy.ColdHead",
+  "Cragger": "com.louise.enemy.Cragger",
+  "DarkMech": "com.HNST_SGNL.enemy.DarkMech",
+  "DarkMega": "com.Dawn.Enemy.DarkRock",
+  "DarkMegaNM": "com.Dawn.Enemy.DarkRockNM",
+  "DemonEye": "com.louise.enemy.DemonEye",
+  "Dominerd": "com.louise.enemy.Dominerd",
+  "Doomer": "com.louise.enemy.Doomer",
+  "DthFire": "com.louise.enemy.DthFire",
+  "Elemperor": "com.louise.enemy.Elemperor",
+  "FighterPlane": "com.Dawn.Viruses.Enemy.FighterPlane",
+  "FireManPoN": "com.OFC.char.EXEPoN-022-FireMan",
+  "Fishy": "com.louise.enemy.Fishy",
+  "Flashy": "com.louise.enemy.Flashy",
+  "Forte": "com.OFC.char.EXE4-047-Forte1",
+  "FulFire": "com.louise.enemy.FulFire",
+  "GigaCorn": "com.louise.enemy.Corn.GigaCorn",
+  "Gloomer": "com.louise.enemy.Gloomer",
+  "Gunner": "com.OFC.char.EXE6-023-Gunner",
+  "GutsManPoN": "com.OFC.char.EXEPoN-026-GutsMan",
+  "HardHead": "com.louise.enemy.HardHead",
+  "HatMan": "com.alrysc.enemy.HatManEnemy",
+  "HauntedCandle": "com.louise.enemy.HauntedCandle",
+  "Hecatia": "com.alrysc.enemy.HecatiaEnemy",
+  "HotHead": "com.louise.enemy.HotHead",
+  "IceManPoN": "com.OFC.char.EXEPoN-023-IceMan",
+  "JammingMan": "com.alrysc.enemy.JammingManEnemy",
+  "JokerEye": "com.louise.enemy.JokerEye",
+  "KillerEye": "com.louise.enemy.KillerEye",
+  "Lark": "com.louise.enemy.Lark",
+  "MegaCorn": "com.louise.enemy.Corn.MegaCorn",
+  "MetFire": "com.louise.enemy.MetFire",
+  "Metrid": "com.EXE3.Metrid.Enemy",
+  "Mettaur": "com.OFC.char.EXE6-001-Metall",
+  "Noir": "com.OctoChris.enemy.Noir",
+  "OldBurner": "com.louise.enemy.OldBurner",
+  "OldHeater": "com.louise.enemy.OldHeater",
+  "OldStove": "com.louise.enemy.OldStove",
+  "Piranha": "com.louise.enemy.Piranha",
+  "Powie3": "com.discord.Konstinople#7692.enemy.powie3",
+  "Powie": "com.discord.Konstinople#7692.enemy.powie",
+  "ProtomanPoN": "com.OFC.char.EXEPoN-028-Blues",
+  "Puffy": "com.louise.enemy.Puffy",
+  "Quaker": "com.louise.enemy.Quaker",
+  "RareChampy": "com.keristero.char.RareChampy",
+  "Ratty": "com.Dawn.BN3.Enemy.Ratty",
+  "Roll": "com.OFC.char.EXEPoN-027-Roll",
+  "Scuttle": "com.louise.enemy.Scuttle",
+  "Scuttler": "com.louise.enemy.Scuttler",
+  "Scuttlest": "com.louise.enemy.Scuttlest",
+  "Scuttzer": "com.louise.enemy.Scuttzer",
+  "Scutz": "com.louise.enemy.Scutz",
+  "Shrimpy": "com.louise.enemy.Shrimpy",
+  "Skarab": "com.louise.enemy.Skarab",
+  "Skarry": "com.louise.enemy.Skarry",
+  "Skelly": "com.louise.enemy.Skelly",
+  "Spikey": "com.Dawn.char.Spikey",
+  "Swordy": "com.louise.enemy.Swordy",
+  "Tark": "com.louise.enemy.Tark",
+  "VacuumFan": "com.louise.enemy.VacuumFan",
+  "Volcano": "com.louise.enemy.Volcano",
+  "Volgear": "com.louise.char.Volgear",
+  "WindBox": "com.louise.enemy.WindBox",
+  "WoodmanPoN": "com.OFC.char.EXEPoN-024-WoodMan",
+  "Yort": "com.louise.enemy.Yort",
+  "Zomon": "com.OFC.char.EXE5-013-Zaemon",
+  "Rabiree": "com.OFC.char.EXE3-010-Rabiree",
+  "Cannodumb": "com.OFC.char.EXEPoN-002-Cannodumb"
+};
 const effects=['PLAYER','ENEMY','ALL'].flatMap(scope=>['HP_BUG','REGEN','INVINCIBLE_FIRST_TURN'].map(k=>scope+'_'+k))
     .concat(['ATTACK','CHARGE'].flatMap(k=>[1,2,3,4].map(n=>'PLAYER_'+k+'_UP_'+n)),
         ['LOW','MEDIUM','HIGH'].map(k=>'PLAYER_MOVE_SPEED_'+k));
@@ -28,11 +161,8 @@ function checkEffects(list,individual,label){
         }
     }
 }
-function packageName(target,entry,id){
-    if(target==='liberations')return id.zipName;
-    return target==='endless_runner'&&entry.enemies.length&&entry.enemies.every(e=>runner.has(e.name))
-        ?'ezencounters-runner.zip':'ezencounters.zip';
-}
+function catalog(){return shared}
+function packageName(){return 'ezencounters.zip'}
 // Older tables may place one record on several panels. Give each spawn
 // its own enemy index so HP, facing and individual effects stay independent.
 function expand(row){
@@ -57,6 +187,8 @@ function prepare(data,options){
         if(raw.effects?.length)row.effects=raw.effects;
         row.enemies.forEach((enemy,j)=>{
             const src=raw.enemies[j], label=row.name+' • '+enemy.name;
+            if(!Object.prototype.hasOwnProperty.call(catalog(target,identity),enemy.name))
+                throw Error(label+' is unavailable in '+packageName(target,row,identity)+'. Choose another enemy.');
             if(src.facing!==undefined){
                 if(!facing.includes(src.facing))throw Error(label+' has invalid facing.');
                 enemy.facing=src.facing;
@@ -73,71 +205,11 @@ function prepare(data,options){
     if(!categories.some(k=>out[k].length))throw Error('Add an encounter before exporting.');
     return out;
 }
-async function fetchZip(name,Zip){
-    const url='mods/'+encodeURIComponent(name);
-    const response=await fetch(root.veVersionedUrl?root.veVersionedUrl(url):url);
-    if(!response.ok)throw Error('Missing workshop file '+name+' ('+response.status+').');
-    const bytes=await response.arrayBuffer();
-    const zip=await Zip.loadAsync(bytes,{checkCRC32:true});
-    if(!zip.file('entry.lua'))throw Error(name+' has no entry.lua.');
-    return {bytes,zip};
-}
-async function bundle({output,identity,target,lua,dictionary,full,include,progress}){
-    const Zip=await root.loadJSZip(), result=new Zip(), dependencies=new Set();
-    const plans=new Map();
-    for(const row of categories.flatMap(k=>output[k])){
-        const name=row.path.split('/').pop();
-        if(!plans.has(name))plans.set(name,new Set());
-        for(const e of row.enemies)plans.get(name).add(e.name);
-    }
+// The server owns all packages, dependencies and preload configuration.
+async function bundle({identity,lua}){
+    const Zip=await root.loadJSZip(), result=new Zip();
     result.file(identity.encounterFile,lua);
-    const manifest=['# Visual Encounters Beta', '', 'Extract into the server root. Keep the battle ZIPs compressed.',
-        'Use the matching base area in Tiled. Existing maps, overworld templates and server scripts remain separate.',
-        'Back up shared packages before replacing them. Restart the server after deployment.', '',identity.encounterFile,''];
-    if(target==='liberations'){
-        manifest.push('## Liberation setup','','Match the encounter names in Tiled and deploy any required Bot Config and enemy templates.',
-            'Restart after deployment. The server checks encounter_manifest.json during the package scan.', '');
-    }
-    for(const [name,used] of plans){
-        const scoped=target==='liberations';
-        const {zip}=await fetchZip(scoped?'ezencounters-beta-base.zip':name,Zip);
-        let entry=await zip.file('entry.lua').async('string');
-        for(const path of ['core/battlefield','random_scenario','parsers/registry','parsers/standard','parsers/random','parsers/liberation','parsers/endless_runner','effects/manager','effects/registry','effects/universal-components']){
-            if(!zip.file(path+'.lua'))throw Error(name+' lacks '+path+'.lua');
-        }
-        const catalog=api.packageAliases(entry);
-        for(const alias of used)if(!catalog.has(alias))throw Error(alias+' is unavailable in '+name+'.');
-        // Shared packages register their whole catalog even for single-enemy fights.
-        const required=scoped&&!full?[...used]:[...catalog];
-        if(scoped){
-            entry=api.patchBattleEntry(entry,identity,required);
-            zip.file('entry.lua',entry);
-        }
-        const plan=api.collectModDownloads(required,dictionary.map(e=>e.name==='AirMan'?
-            {...e,downloads:['com_louise_AirManV1.zip']}:e),api.localBattleAliases(entry));
-        if(plan.unresolved.length)throw Error('Missing character mapping for '+plan.unresolved.join(', '));
-        plan.files.forEach(f=>dependencies.add(f));
-        const packageName=entry.match(/local package_name\s*=\s*"([A-Za-z0-9_]+)"/)?.[1];
-        if(!packageName||!entry.includes('invincibility_revision=5')||!entry.includes('no_battle_rewards'))
-            throw Error('Unexpected shared battle build in '+name);
-        const record={version:1,filename:name,package_id:'com.keristero.mob.'+packageName,
-            build:'beta-rev5',parsers:['standard','liberation','endless_runner','random'],
-            aliases:[...required].sort(),dependencies:[...plan.files].sort(),effects,
-            field:{width:6,height:3,teams:true,obstacles:true},suppress_rewards:true};
-        zip.file('encounter_manifest.json',JSON.stringify(record,null,2));
-        result.file(api.PACKAGE_DIRECTORY+name,await zip.generateAsync({type:'uint8array',compression:'DEFLATE'}));
-        manifest.push('## '+name,'','Required aliases ('+required.length+')','',required.sort().join(', '),'');
-    }
-    const files=[...dependencies].sort();
-    manifest.push(include?'## Included character packages':'## Required character packages to install separately','',...files.map(n=>'- '+n));
-    if(include)for(let i=0;i<files.length;i+=5){
-        progress('Checking character ZIPs • '+Math.min(files.length,i+5)+' / '+files.length);
-        const batch=files.slice(i,i+5);
-        const loaded=await Promise.all(batch.map(n=>fetchZip(n,Zip)));
-        loaded.forEach(({bytes},j)=>result.file(api.PACKAGE_DIRECTORY+batch[j],bytes));
-    }
-    result.file('INSTALL_BETA.md',manifest.join('\n')+'\n');
-    return result.generateAsync({type:'blob'});
+    return result.generateAsync({type:'blob',compression:'DEFLATE'});
 }
-root.VisualEncountersBeta={expand,prepare,packageName,parsers,effects,facing,bundle};
+root.VisualEncountersBeta={expand,prepare,packageName,catalog,parsers,effects,facing,bundle};
 })(typeof window==='undefined'?globalThis:window);

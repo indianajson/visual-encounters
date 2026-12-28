@@ -43,7 +43,7 @@ for (const target of ['liberations','ezencounters','endless_runner']) {
  assert.equal(result.encounters[0].player_positions[1][1],1);
  assert.equal(result.encounters[0].tiles,undefined,'auto terrain omits tiles');
  if(target==='liberations'){
-  assert(result.encounters[0].path.includes('ezencounters-liberation-debuglib.zip'));
+  assert(result.encounters[0].path.includes('ezencounters.zip'));
   assert.equal(result.encounters[0].freedom_mission.turn_count,3);
   assert.equal(result.encounters[0].freedom_mission.player_can_flip,false);
   assert.equal(result.encounters[0].no_battle_rewards,true);
@@ -81,12 +81,4 @@ assert(templ.includes('EnemyTemplates.register'));
 assert(!templ.includes('battle_scale ='), 'unset battle_scale follows OW/Tiled scale');
 assert(templ.includes('ai_type = "patterned_attack"'));
 assert.throws(()=>diag.templateModule('Bad',{texture_path:'',animation_path:''}),/required/);
-const fakeEntry = fs.readFileSync(path.join(__dirname,'fixture-debuglib-entry.lua'),'utf8');
-const aliases = api.packageAliases(fakeEntry);
-assert(aliases.has('Mettaur') && aliases.has('ShadeMan') && aliases.has('Bladia'));
-const patched=api.patchBattleEntry(fakeEntry,identity,['Mettaur','ShadeMan']);
-assert(patched.includes('local package_name = "ezencounters_liberation_debuglib"'));
-assert(patched.includes('    Mettaur = true,') && patched.includes('    ShadeMan = true,'));
-assert(!/\bBigBrute\s*=\s*true/.test(patched.slice(patched.indexOf('local liberation_aliases'), patched.indexOf('function package_requires_scripts'))));
-assert.throws(()=>api.patchBattleEntry(fakeEntry,identity,['NotARealEnemy']),/Unknown EZEncounters enemy alias/);
-console.log('PASS: three export policies, V2.1 schema, 1-based rank, no silent mutation, collisions, manual terrain, templates, scoped package aliases');
+console.log('PASS: three export policies, ranks, collisions, manual terrain and templates');
