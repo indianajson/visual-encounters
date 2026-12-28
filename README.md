@@ -24,9 +24,21 @@ Liberations suppress battle rewards and default to three Freedom turns. The runt
 
 The importer reads data tables without executing Lua. It asks before dropping the known Runner logging callback. Keep any custom functions separately. For the initial DEBUGLIB migration use the matching server patch, which preserves the original area file's layout.
 
+## Beta project browser
+
+Select **Beta → Project**. Use **Open server folder** to scan the selected folder and subfolders, or choose **Open project / TMX / ZIP** for a server ZIP, Tiled project, map, or multiple files. Processing runs locally in the browser. Individual file selections expose filenames only. Select a folder or ZIP for nested paths and duplicate filenames.
+
+A Tiled project describes folders and property types. Browsers require separate access to sibling files. If you open only CyberSpace.tiled-project, follow with the server folder or archive. A folder or ZIP containing both opens in one step. When several Tiled projects are found, the shortest project path is selected and you can open another project file separately without replacing the maps.
+
+Search the area list or filter to maps containing combat objects or edits. Review layer contents, inspect the project's classes and enums, and select an editor for the active map. The editor keeps the server-supported CombatAPI choices. Project metadata is read-only. This workspace edits mission objects and does not replace Tiled's terrain painter. The separate Lua encounter draft is unaffected by switching maps.
+
+- A dot indicates unsaved edits. A check indicates an exported edit. Edited maps remain in the edited set until you replace the workspace.
+- Download the current TMX or use **Export edited maps** or **Export all maps**. These ZIPs contain only map files. Untouched maps retain their original contents. The editor strips the outer server directory when it wraps areas/.
+- Switching maps keeps edits in memory. Export before reloading or closing. Back up your maps before applying the download.
+
 ## Beta mission tools
 
-Open **Beta → Bots → Open TMX / project** and select the actual mission map from the server's areas folder. Use the search field to find the name, template or numeric ID of a point. Edits stay in the open page while switching tabs. Download before closing the page.
+Open **Beta → Bots → Open project / TMX / ZIP** and select the actual mission map from the server's areas folder. Use the search field to find the name, template or numeric ID of a point. Edits stay in the open page while switching tabs. Download before closing the page.
 
 - **Bots** edits Bot Config points. Choose one of the 131 registered overworld templates, HP, healing, rank, movement, targeting, effects and scales. Select an existing attack in each slot or use **Create and link Attack 1**. Choose First Valid or Cycle. Configured attacks activate the server’s patterned attack AI. A bot-wide damage value overrides individual values.
 - **Attacks** builds Attack Config points from AirMan, Cannodumb, Piranha, Quaker or Swordy. Edit the mask, targeting, motion, effect, timing and damage. Switch between telegraph and stages for local mask previews. Each linked bot can override the base profile. The preview excludes terrain, runtime facing and mission defaults.

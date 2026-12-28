@@ -113,9 +113,9 @@ function mount(nav,root,grid,encounters){
  dev.type='checkbox';dev.id='combat-dev';label.prepend(dev);
  const gridDev=document.getElementById('ve-show-values');
  dev.onchange=()=>{gridDev.checked=dev.checked;gridDev.dispatchEvent(new Event('change'));inspect()};
- picker.type='file';picker.accept='.tmx,.json';picker.hidden=true;
+ picker.type='file';picker.accept='.tmx,.json,.tiled-project,.zip';picker.multiple=true;picker.id='cw-files';picker.hidden=true;
  const text=()=>file||'New combat project';
- function message(msg){status.textContent=text()+(dirty?' • Unsaved':'')+(msg?' · '+msg:'')}
+ function message(msg){sync();status.textContent=text()+(dirty?' • Unsaved':'')+(msg?' · '+msg:'')}
  function changed(){dirty=true;message();inspect()}
  function show(k,o){
   tab=k;
@@ -124,12 +124,16 @@ function mount(nav,root,grid,encounters){
   root.hidden=k==='grid';grid.hidden=k!=='grid';
   if(k!=='grid'){find.value='';dev.checked=gridDev.checked;render()}
  }
- for(const [k,label] of Object.entries({grid:'Encounter editor',...names})){
+ for(const [k,label] of Object.entries({grid:'Encounter editor',project:'Project',...names})){
   const node=button(label,()=>show(k));node.dataset.tool=k;nav.append(node);
  }
  function allocate(kind,source){
-  const map=doc.documentElement,group=list(kind)[0]?.parentElement||list('bot')[0]?.parentElement||doc.querySelector('objectgroup');
-  if(!group)throw Error('The map needs a Tiled object layer.');
+  const map=doc.documentElement;let group=list(kind)[0]?.parentElement||list('bot')[0]?.parentElement||doc.querySelector('objectgroup');
+  if(!group){
+   group=doc.createElement('objectgroup');
+   const layer=Math.max(+map.getAttribute('nextlayerid')||1,...[...map.querySelectorAll('layer,group,imagelayer')].map(x=>id(x)+1));
+   group.setAttribute('id',layer);group.setAttribute('name','Combat');map.setAttribute('nextlayerid',layer+1);map.append(group);
+  }
   const num=Math.max(+map.getAttribute('nextobjectid')||1,...records.map(o=>id(o)+1));
   const o=source?source.cloneNode(true):doc.createElement('object');
   map.setAttribute('nextobjectid',num+1);
@@ -157,8 +161,8 @@ function mount(nav,root,grid,encounters){
  function download(name,data){
   const a=element('a');a.download=name;a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  }
- function save(){
-  try{
+ function validate(records){
+   const byId=new Map(records.map(o=>[id(o),o]));
    for(const o of records.filter(x=>Object.values(kinds).flat().includes(type(x)))){
     const v=values(o);
     if(+v['Starting HP']>+v['Max HP']&&+v['Max HP']>0)throw Error(title(o)+' exceeds maximum HP.');
@@ -173,18 +177,198 @@ function mount(nav,root,grid,encounters){
     if(v['Encounter Mode']==='Fixed'&&!String(v['Encounter Name']||'').trim())throw Error(title(o)+' needs an encounter name.');
     if(type(o)==='Attack Config'&&!Object.hasOwn(base,v['Base Attack']||'Quaker'))throw Error(title(o)+' needs a valid Base Attack.');
    }
-   if(file)download(file,'<?xml version="1.0" encoding="UTF-8"?>\n'+serialize(doc).replace(/^<\?xml\s[^?]*\?>\s*/,''));
+ }
+ function save(){
+  try{
+   validate(records);
+   if(file)download(file,xmlText(doc));
    else download('CombatProject.json',JSON.stringify({format:'ve-combat-1',xml:serialize(doc)},null,2));
-   dirty=false;message(file?'TMX exported':'Project saved. Open a TMX to place these configs.');
+   remember();dirty=false;choices();message(file?'TMX exported':'Project saved. Open a TMX to place these configs.');
   }catch(e){message(e.message)}
  }
+ // The project file describes the schema. The browser grants access to map
+ // bytes separately through a directory, archive or explicit file selection.
+ let project=null,maps=new Map(),activePath='',busy=false,notes=[];
+ const directory=element('input'),bar=element('div',null,'cw-project'),summary=element('span'),selector=element('select'),search=element('input'),filter=element('select');
+ directory.type='file';directory.webkitdirectory=true;directory.multiple=true;directory.hidden=true;directory.id='cw-folder';
+ selector.id='cw-map';selector.setAttribute('aria-label','Active TMX area');
+ search.type='search';search.placeholder='Find a TMX area';search.id='cw-search';
+ filter.setAttribute('aria-label','Filter areas');
+ for(const t of ['All maps','Combat maps','Edited maps'])filter.add(new Option(t,t));
+ const archive=button('Export edited maps',()=>exportMaps(false),'cw-primary');
+ const complete=button('Export all maps',()=>exportMaps(true));
+ bar.append(summary,search,filter,selector,archive,complete);
+ const unsaved=()=>dirty||[...maps.values()].some(m=>m.dirty);
+ function remember(){
+  const m=maps.get(activePath);
+  if(m){
+   Object.assign(m,{doc,selected,dirty,edited:m.edited||dirty,count:records.length});
+   if(dirty)m.combat=records.some(o=>Object.values(kinds).some(k=>k.includes(type(o))));
+  }
+ }
+ function sync(){
+  remember();
+  const edited=[...maps.values()].filter(m=>m.edited).length;
+  summary.textContent=(project?project.name+' · '+project.types.length+' types':'Map workspace')+' · '+maps.size+' maps · '+edited+' edited';
+  archive.disabled=!edited;complete.disabled=!maps.size;
+  for(const control of [search,filter,selector])control.disabled=!maps.size;
+  if(activePath&&selector.selectedOptions[0]?.value===activePath)selector.selectedOptions[0].textContent=mapLabel(maps.get(activePath));
+ }
+ function mapLabel(m){return (m.dirty?'● ':m.edited?'✓ ':'')+m.path}
+ function matching(){
+  const term=search.value.trim().toLowerCase();
+  return [...maps.values()].filter(m=>m.path.toLowerCase().includes(term)&&
+   (filter.value==='All maps'||(filter.value==='Combat maps'?m.combat:m.edited)));
+ }
+ function choices(){
+  sync();selector.replaceChildren();
+  const rows=matching();
+  selector.add(new Option(rows.length?'Select area ('+rows.length+')':'No matching areas',''));
+  for(const m of rows)selector.add(new Option(mapLabel(m),m.path));
+  selector.value=rows.some(m=>m.path===activePath)?activePath:'';
+  if(tab==='project')overview();
+ }
+ function activate(path){
+  if(!maps.has(path))return;
+  remember();activePath=path;
+  const m=maps.get(path);
+  doc=m.doc;file=path.split('/').pop();dirty=m.dirty;selected=m.selected;
+  index();find.value='';selector.value=path;message();render();
+ }
+ search.oninput=filter.onchange=choices;
+ selector.onchange=()=>activate(selector.value);
+ function overview(){
+  side.replaceChildren();form.replaceChildren();preview.replaceChildren();
+  const matches=matching();
+  side.append(element('h2','Areas · '+matches.length));
+  const scroller=element('div',null,'cw-list');side.append(scroller);
+  for(const m of matches){
+   const node=button(mapLabel(m),()=>activate(m.path),activePath===m.path?'cw-selected':'');
+   node.append(element('small',m.count+' objects'+(m.combat?' · Combat':'')));scroller.append(node);
+  }
+  if(!matches.length)side.append(element('p',maps.size?'Try another filter.':'No map files loaded.'));
+  const rootMap=doc.documentElement;
+  form.append(element('h2',file||'Open a Tiled workspace'));
+  if(file){
+   const stats=element('p',rootMap.getAttribute('width')+' × '+rootMap.getAttribute('height')+' tiles · '+rootMap.getAttribute('orientation')+' · '+doc.querySelectorAll('layer').length+' tile layers · '+records.length+' objects');
+   form.append(stats);
+   const actions=element('div',null,'cw-fields');
+   for(const [k,v] of Object.entries(names))actions.append(button(v+' · '+list(k).length,()=>show(k)));
+   form.append(actions,element('h3','Object layers'));
+   for(const group of doc.querySelectorAll('objectgroup')){
+    const counts=new Map();
+    for(const o of group.querySelectorAll(':scope > object')){
+     const t=type(o)||'Untyped';counts.set(t,(counts.get(t)||0)+1);
+    }
+    form.append(element('strong',group.getAttribute('name')||'Unnamed layer'),element('p',[...counts].map(([k,n])=>k+' × '+n).join(' · ')||'Empty'));
+   }
+  }else{
+   form.append(element('p','Open a server folder or ZIP to find every TMX area. You can also select a .tiled-project and multiple maps together.'));
+   if(project)form.append(element('p','Project loaded. Its folders are references. Choose the server folder or ZIP to grant access to the map files.'));
+   form.append(button('Choose server folder',()=>directory.click(),'cw-primary'));
+  }
+  preview.append(element('h2',project?.name||'Tiled project'));
+  if(project){
+   preview.append(element('p','Folders · '+(project.folders.join(', ')||'None specified')),element('h3','Property types · '+project.types.length));
+   const types=element('select');types.setAttribute('aria-label','Tiled property type');
+   const info=element('pre');
+   for(const [i,t] of project.types.entries())types.add(new Option(t.name+' · '+t.type,i));
+   types.onchange=()=>{const t=project.types[+types.value];info.textContent=dev.checked?JSON.stringify(t,null,2):t?.members?.map(m=>m.name+' · '+(m.propertyType||m.type)).join('\n')||t?.values?.join('\n')||'No members'};
+   if(types.length){types.value=String(Math.max(0,project.types.findIndex(t=>t.name==='Bot Config')));types.onchange();preview.append(types,info)}
+  }else preview.append(element('p','Optional. Open a .tiled-project to inspect its classes and enums. You can edit TMX maps independently.'));
+  preview.append(element('p','Changes stay in this tab when switching maps. Export before closing. Map ZIPs contain TMX files only.'));
+  if(notes.length)preview.append(element('pre',notes.join('\n'),'cw-warn'));
+ }
+ function readProject(name,raw){
+  const p=JSON.parse(raw.replace(/^\uFEFF/,''));
+  if(!p||(!Array.isArray(p.folders)&&!Array.isArray(p.propertyTypes)))throw Error('Invalid Tiled project.');
+  return {name,folders:(p.folders||[]).filter(s=>typeof s==='string'),types:(p.propertyTypes||[]).filter(t=>typeof t?.name==='string').sort((a,b)=>a.name.localeCompare(b.name))};
+ }
+ function info(path,xml){
+  const doc=parse(xml),objects=[...doc.querySelectorAll('objectgroup > object')],ids=objects.map(id);
+  if(ids.some(n=>!Number.isSafeInteger(n)||n<1)||new Set(ids).size!==ids.length)throw Error('Invalid or duplicate object IDs');
+  return {path,doc,original:xml,count:ids.length,combat:objects.some(o=>Object.values(kinds).some(types=>types.includes(type(o)))),dirty:false,edited:false,selected:{}};
+ }
+ async function loadFiles(files,folder=false){
+  if(busy||!files.length)return;
+  busy=true;const issues=[];
+  try{
+   let entries=[];
+   const add=(path,read)=>{
+    path=path.replaceAll('\\','/').replace(/^(\.\/)+/,'');
+    if(!/\.(tmx|tiled-project)$/i.test(path)||/(^|\/)__MACOSX\/|(^|\/)\._/.test(path))return;
+    if(/^(\/|[a-z]:)|(^|\/)\.\.(\/|$)/i.test(path))throw Error('Unsafe project path.');
+    entries.push({path,read});
+   };
+   for(const f of files){
+    if(!folder&&/\.zip$/i.test(f.name)){
+     message('Reading '+f.name+'…');
+     const z=await window.JSZip.loadAsync(f);
+     for(const e of Object.values(z.files))if(!e.dir)add(e.name,()=>e.async('string'));
+    }else add(f.webkitRelativePath||f.name,()=>f.text());
+   }
+   const projects=entries.filter(e=>/\.tiled-project$/i.test(e.path)).sort((a,b)=>a.path.length-b.path.length);
+   let nextProject=project;
+   if(projects.length){
+    nextProject=readProject(projects[0].path.split('/').pop(),await projects[0].read());
+    if(projects.length>1)issues.push('Using '+projects[0].path+'. Open a different project file separately if needed.');
+   }
+   const areas=entries.filter(e=>/\.tmx$/i.test(e.path));
+   if(!areas.length){
+    if(!projects.length)throw Error('No TMX maps or .tiled-project files found.');
+    project=nextProject;notes=issues;show('project');choices();message(maps.size?'Project metadata loaded':'Choose a server folder or ZIP to load its maps.');return;
+   }
+   const incoming=new Map();
+   const first=areas[0].path.split('/')[0];
+   const wrapper=first.toLowerCase()!=='areas'&&areas.every(e=>e.path.startsWith(first+'/'))&&(folder||areas.some(e=>e.path.toLowerCase().startsWith(first.toLowerCase()+'/areas/')));
+   for(const [i,e] of areas.entries()){
+    if(i%10===0){message('Reading maps '+(i+1)+' / '+areas.length);await new Promise(r=>setTimeout(r,0))}
+    const path=wrapper?e.path.slice(first.length+1):e.path;
+    if(incoming.has(path))throw Error('Duplicate map path '+path+'. Open the parent folder to preserve subdirectories.');
+    try{incoming.set(path,info(path,await e.read()))}catch(err){issues.push(path+' · '+err.message)}
+   }
+   if(!incoming.size)throw Error(issues[0]||'No valid maps found.');
+   if(unsaved()&&!confirm('Replace this map workspace and discard unsaved edits? Export first to keep them.'))return;
+   maps=new Map([...incoming].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true})));project=nextProject;notes=issues;activePath='';
+   search.value='';filter.selectedIndex=0;
+   const start=[...maps.values()].find(m=>m.combat)||maps.values().next().value;
+   tab='project';activate(start.path);show('project');choices();message(issues.length?issues.length+' import notes • see Project':'Maps loaded');
+  }catch(e){message(e.message)}finally{busy=false}
+ }
+ directory.onchange=()=>{const files=[...directory.files];directory.value='';loadFiles(files,true)};
+ const xmlText=d=>'<?xml version="1.0" encoding="UTF-8"?>\n'+serialize(d).replace(/^<\?xml\s[^?]*\?>\s*/,'');
+ async function exportMaps(all){
+  if(busy)return;
+  remember();
+  const rows=[...maps.values()].filter(m=>all||m.edited);
+  if(!rows.length)return message('No maps selected for export.');
+  busy=true;let path='';
+  try{
+   const zip=new window.JSZip(),snapshots=[];
+   for(const m of rows){
+    path=m.path;
+    if(m.edited)validate([...m.doc.querySelectorAll('objectgroup > object')]);
+    const xml=m.edited?xmlText(m.doc):m.original;
+    zip.file(path,xml);snapshots.push([m,xml]);
+   }
+   message('Packing '+rows.length+' maps…');
+   const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
+   download(all?'All_TMX_Areas.zip':'Edited_TMX_Areas.zip',blob);
+   for(const [m,xml] of snapshots)if(m.dirty&&xmlText(m.doc)===xml){m.dirty=false;if(m.path===activePath)dirty=false}
+   choices();message('Exported '+rows.length+' maps');
+  }catch(e){message(path+' · '+e.message)}finally{busy=false}
+ }
  picker.onchange=async()=>{
+  if(busy)return;
+  const files=[...picker.files];
+  if(files.length>1||/\.(tiled-project|zip)$/i.test(files[0]?.name)){picker.value='';return loadFiles(files)}
+
   const f=picker.files[0];picker.value='';if(!f)return;
   try{
    const json=/\.json$/i.test(f.name),data=await f.text(),input=json?JSON.parse(data):null;
    if(json&&input?.format!=='ve-combat-1')throw Error('Select a CombatProject.json file.');
    const next=parse(json?input.xml:data);
-   if(!next.querySelector('objectgroup'))throw Error('This map has no object layers.');
+
    const ids=[...next.querySelectorAll('objectgroup > object')].map(id);
    if(ids.some(n=>!Number.isSafeInteger(n)||n<1)||new Set(ids).size!==ids.length)throw Error('Object IDs must be unique positive integers.');
    const append=(!json&&!file&&records.length&&confirm('Add the current draft configs to this map? Cancel to open the map separately.'))||(json&&file);
@@ -203,19 +387,24 @@ function mount(nav,root,grid,encounters){
     for(const o of added)for(const a of fields(o))if(a.getAttribute('type')==='object'&&remap.has(+a.getAttribute('value')))a.setAttribute('value',remap.get(+a.getAttribute('value')));
     if(!json)file=f.name;
    }else{
-    if(dirty&&!confirm('Discard unsaved map edits and open '+f.name+'?'))return;
+    if(unsaved()&&!confirm('Discard unsaved map edits and open '+f.name+'?'))return;
     doc=next;file=json?'':f.name;selected={};dirty=false;index();
    }
-   find.value='';message(append?'Configs added with new object IDs':'Loaded');render();
+   if(!json||!append){
+    maps.clear();activePath=file;notes=[];filter.selectedIndex=0;search.value='';
+    if(file)maps.set(file,{...info(file,data),doc,dirty,selected});
+   }
+   find.value='';choices();message(append?'Configs added with new object IDs':'Loaded');render();
   }catch(e){message(e.message)}
  };
  const saveButton=button('Save project',save,'cw-primary');
- row.append(button('Open TMX / project',()=>picker.click()),picker,saveButton,button('New project',()=>{
-  if(dirty&&!confirm('Discard unsaved changes?'))return;
+ row.append(button('Open project / TMX / ZIP',()=>picker.click()),picker,button('Open server folder',()=>directory.click()),directory,saveButton,button('New project',()=>{
+  if(unsaved()&&!confirm('Discard unsaved changes?'))return;
+  maps.clear();project=null;activePath='';notes=[];search.value='';filter.selectedIndex=0;selector.replaceChildren();
   doc=parse('<map nextobjectid="1"><objectgroup id="1" name="Combat"/></map>');file='';selected={};dirty=false;index();show('bot');message()
  }),status,label);
  find.placeholder='Filter by name, template or ID';find.oninput=drawList;
- side.append(find,items);body.append(side,form,preview);root.append(row,body);message();
+ side.append(find,items);body.append(side,form,preview);root.append(row,bar,body);message();
  function drawList(){
   const q=find.value.toLowerCase(),all=list(tab),active=current();
   items.replaceChildren();
@@ -229,6 +418,9 @@ function mount(nav,root,grid,encounters){
  }
  function render(){
   saveButton.textContent=file?'Download TMX':'Save project';
+  saveButton.hidden=tab==='project'&&!file&&!records.length;
+  if(tab==='project'){overview();return}
+  if(find.parentNode!==side)side.replaceChildren(find,items);
   drawList();form.replaceChildren();preview.replaceChildren();
   const o=current(),head=element('div',null,'cw-row');
   head.append(element('h2',names[tab]+' · '+list(tab).length));
@@ -324,6 +516,7 @@ function mount(nav,root,grid,encounters){
  function inspect(){
   preview.replaceChildren();
   if(tab==='grid')return;
+  if(tab==='project'){overview();return}
   const o=current();if(!o)return;
   const v=values(o),b=tab==='bot'?o:['panel','defaults'].includes(tab)?byId.get(+v['Bot Config']||+v['Enemy Config']):null;
   const bv=b?values(b):{};
@@ -373,7 +566,7 @@ function mount(nav,root,grid,encounters){
   if(dev.checked)preview.append(element('h3','Exact Tiled object'),element('pre',serialize(o)),element('h3','Profile before mission defaults'),element('pre',JSON.stringify({template:definition,profiles},null,2)));
   else if(!profiles.length&&!uses.length)preview.append(element('p','No inbound links. Use Panel links to assign a bot or encounter config.'));
  }
- window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=''}});
  return enabled=>{
   nav.hidden=!enabled;root.hidden=!enabled||tab==='grid';
   if(enabled)show(tab);

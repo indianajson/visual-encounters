@@ -210,3 +210,10 @@ body.dark-mode .select2-container--default .select2-results__option--highlighted
 #ve-combat .cw-warn{color:var(--ve-theme-danger)}
 @media(max-width:940px){#ve-combat .cw-body{grid-template-columns:1fr}#ve-combat aside{position:static;max-height:none}#ve-combat aside:first-child{max-height:220px}}
 @media(max-width:490px){#ve-combat .cw-fields{grid-template-columns:1fr}}
+#ve-combat .cw-project{display:grid;grid-template-columns:minmax(120px,1fr) minmax(120px,.7fr) minmax(120px,.65fr) minmax(220px,1.6fr) auto auto;gap:9px;align-items:center;margin-top:10px;padding:12px 16px;background:var(--ve-theme-panel);border:1px solid var(--ve-theme-line);border-radius:10px}
+#ve-combat .cw-project span{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+#ve-combat button:disabled{opacity:.48;cursor:default}
+#ve-combat .cw-project select{font-size:13px}
+#ve-combat .cw-status{overflow-wrap:anywhere}
+@media(max-width:1160px){#ve-combat .cw-project{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){#ve-combat .cw-project{grid-template-columns:repeat(2,minmax(0,1fr))}#ve-combat .cw-project :is(span,#cw-map){grid-column:1/-1}}
