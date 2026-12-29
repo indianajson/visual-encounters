@@ -6,6 +6,7 @@ const categories=['encounters','special_encounters','bosses'];
 const parsers={liberations:'liberation',ezencounters:'standard',endless_runner:'endless_runner'};
 // Extracted from the two deployed entry.lua enemy_packages tables.
 const shared={
+  "BlizzardMan": "com.visualencounters.char.BlizzardManBN5",
   "Colonel": "com.OFC.char.EXE5-037-Colonel1",
   "ShadeManDawn": "com.Dawn.Enemy.Shademan",
   "ShadowManPoN": "com.OFC.char.EXEPoN-025-ShadowMan",
@@ -189,6 +190,8 @@ function prepare(data,options){
             const src=raw.enemies[j], label=row.name+' • '+enemy.name;
             if(!Object.prototype.hasOwnProperty.call(catalog(target,identity),enemy.name))
                 throw Error(label+' is unavailable in '+packageName(target,row,identity)+'. Choose another enemy.');
+            if(enemy.name==='BlizzardMan'&&![1,2,3,4,6].includes(src.rank_override!=null?Number(src.rank_override)+1:Number(enemy.rank||1)))
+                throw Error(label+' supports Base, Alpha, Beta, Omega or DS.');
             if(src.facing!==undefined){
                 if(!facing.includes(src.facing))throw Error(label+' has invalid facing.');
                 enemy.facing=src.facing;

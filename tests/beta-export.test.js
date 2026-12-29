@@ -43,7 +43,7 @@ async function check(target,data,full=false){
     console.log('PASS',target,identity.name);
 }
 (async()=>{
-    assert.equal(Object.keys(beta.catalog()).length,131);
+    assert.equal(Object.keys(beta.catalog()).length,132);
     assert.throws(()=>beta.prepare({encounters:[row('Unregistered','Powie2')]},{identity,target:'liberations'}),/unavailable/);
     await check('liberations',input);
 

@@ -503,6 +503,8 @@
         catalogKey=key;
         const next=enabled?Object.entries(api.catalog()).map(([name,packageId])=>{
             const source=originalCatalog.find(e=>e.name===name);
+            if(name==='BlizzardMan')return {name,package:packageId,image:'BlizzardMan.png',offsetX:0,offsetY:0,
+                ranks:[['Base',1],['Alpha',2],['Beta',3],['Omega',4],['DS',6]].map(([version,value])=>({value,name:name+' '+version}))};
             return {image:name==='ShadeManDawn'?'Object_shademan.png':'',offsetX:0,offsetY:0,...source,
                 name,package:packageId,ranks:Array.from({length:8},(_,i)=>
                   source?.ranks.find(r=>r.value===i+1)||{value:i+1,name:name+' '+['V1','V2','V3','SP','EX','Rare 1','Rare 2','Nightmare'][i]})};

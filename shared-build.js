@@ -3,6 +3,7 @@
 (function(root){
 'use strict';
 const providers={
+  "BlizzardMan": "com_visualencounters_mob_BlizzardMan.zip",
   "AirMan": "com_louise_AirManV1.zip",
   "Alpha": "com_OFC_mob_EXE3_061_Proto.zip",
   "Bark": "com_louise_Lark.zip",
@@ -256,11 +257,29 @@ function rewrite(entry,aliases){
  const marker=/(\benemy_packages\s*=\s*\{)([^{}]*)(\}\s*,\s*obstacles\s*=\s*\{)/g;
  const found=[...entry.matchAll(marker)];
  if(found.length!==1||!entry.includes('pairs(encounter_info.enemy_packages)')||!entry.includes('Engine.requires_character(package)'))throw Error('Unrecognized battle registration format.');
+ if(aliases.includes('BlizzardMan')&&!entry.includes('character.blizzard_attack')){
+  const marker='mutator:mutate(function (character)';
+  if(entry.split(marker).length!==2)throw Error('Use the matching BlizzardMan server runtime.');
+  entry=entry.replace(marker,marker+'\n'+"                    if enemy_info.name == \"BlizzardMan\" then\n                        character.blizzard_attack = tonumber(enemy_info.attack_multiplier) or 1\n                        character.blizzard_defense = tonumber(enemy_info.defense_multiplier) or 1\n                    end\n");
+ }
+ if(aliases.includes('BlizzardMan')&&!entry.includes('character.blizzard_frame_scaling')){
+  const start=entry.indexOf('local function install_enemy_sprite_scale_monitor(character, enemy_info)');
+  const marker='        if scale == 1 then return end';
+  const at=entry.indexOf(marker,start);
+  if(start<0||at<0)throw Error('Use the matching BlizzardMan scale runtime.');
+  entry=entry.slice(0,at)+"        if alias == 'BlizzardMan' and character.blizzard_frame_scaling then\n            character.blizzard_scale = scale\n            print('[EZDBG][CLIENT][BLIZZARD_SCALE]', 'factor', scale)\n            return\n        end\n"+entry.slice(at);
+ }
+ if(aliases.includes('BlizzardMan')&&!entry.includes('ensure_liberation_spawn')){
+  const anchor='    local effect_names = {}';
+  if(entry.split(anchor).length!==2)throw Error('Use the matching Liberation runtime.');
+  entry=entry.replace(anchor,"    -- Liberation can put the player's territory in the center. The engine's\n    -- implicit column 2 start is then inside enemy territory.\n    if data.parser == \"liberation\" and data.terrain == \"surrounded\" then\n        local function cell(grid,x,y)\n            return tonumber(grid and grid[y] and grid[y][x]) or 0\n        end\n        local function ensure_liberation_spawn()\n            for y=1,3 do for x=1,6 do\n                if cell(data.player_positions,x,y)>0 then return end\n            end end\n            for _,y in ipairs({2,1,3}) do\n                for _,x in ipairs({3,4,2,5,1,6}) do\n                    local tile=cell(data.tiles,x,y)\n                    if cell(data.teams,x,y)==2 and tile~=3 and tile~=8\n                        and cell(data.positions,x,y)==0 and cell(data.obstacle_positions,x,y)==0 then\n                        data.player_positions={{0,0,0,0,0,0},{0,0,0,0,0,0},{0,0,0,0,0,0}}\n                        data.player_positions[y][x]=1\n                        print(\"[EZDBG][CLIENT][LIBERATION_SPAWN]\", x, y)\n                        return\n                    end\n                end\n            end\n        end\n        ensure_liberation_spawn()\n    end\n"+anchor);
+ }
  const lines=aliases.map(name=>{
   if(!Object.hasOwn(catalog,name))throw Error('Unknown enemy '+name);
   const id=catalog[name];
   const current=found[0][2].match(new RegExp('(?:^|\\n)\\s*'+name+'\\s*=\\s*"([^"]+)"'));
-  if(current&&current[1]!==id)throw Error(name+' has a different package ID. Check the server catalog.');
+  const legacy=name==='BlizzardMan'&&current&&current[1]==='com.visualencounters.char.BlizzardMan';
+  if(current&&current[1]!==id&&!legacy)throw Error(name+' has a different package ID. Check the server catalog.');
   return '        '+name+'='+JSON.stringify(id)+',';
  });
  return entry.replace(marker,(_,open,body,close)=>open+'\n'+lines.join('\n')+'\n    '+close);
@@ -276,7 +295,16 @@ async function build({selection,assets,only=false,write,progress=()=>{},limitPre
  const fromEditor=[];
  async function load(name){
   const entry=assets.files.get(dir+name);
-  if(entry)return entry.bytes();
+  if(entry&&name===providers.BlizzardMan){
+   const bytes=await entry.bytes();
+   const zip=await readZip(bytes,name);
+   const src=await zip.file('entry.lua')?.async('string');
+   if(src?.includes('com.visualencounters.char.BlizzardManBN5')&&zip.file('BlizzardMan/frames/bn5_0.png')){
+    const body=await zip.file('BlizzardMan/entry.lua')?.async('string');
+    if(body?.includes('blizzard_frame_scaling')||!body?.includes('local pose,advanceBody=player(self,body,"battle.animation")'))return bytes;
+   }
+   if(!src?.includes('com.visualencounters.char.BlizzardMan'))throw Error('Unrecognized BlizzardMan provider. Check the imported ZIP.');
+  }else if(entry)return entry.bytes();
   fromEditor.push(name);
   return fallback(name);
  }

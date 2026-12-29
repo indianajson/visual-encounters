@@ -14,7 +14,7 @@ const drafts=[{name:'AreaA',source:'a',data:{encounters:[unit('Fishy')]}},
 (async()=>{
  const p=api.plan(drafts);
  assert.equal(p.files.length,2);assert.equal(p.aliases.length,3);
- assert.equal(p.battles,4);assert.equal(Object.keys(api.providers).length,130);
+ assert.equal(p.battles,4);assert.equal(Object.keys(api.providers).length,131);
  const assets=await api.sources([]);
  const result=await api.build({selection:p,assets,write:[]});
  const outer=await JSZip.loadAsync(await result.arrayBuffer(),{checkCRC32:true});
