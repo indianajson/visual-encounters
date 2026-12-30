@@ -234,3 +234,17 @@ body.dark-mode .select2-container--default .select2-results__option--highlighted
 #ve-combat .cw-cards small{display:block;margin-top:6px;line-height:1.45;font-weight:400}
 #ve-combat details{border-top:1px solid var(--ve-theme-line);margin-top:16px;padding:14px 0}
 #ve-combat summary{cursor:pointer;font-weight:600}
+#ve-combat .os-board{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:2px;background:#10223c;border-radius:10px;padding:8px;margin:12px auto;max-width:440px}
+#ve-combat .os-board button{width:100%;padding:0;min-width:0;aspect-ratio:1;background:#2a4664;color:#eff9ff;border:0;border-radius:3px;font:700 clamp(9px,1vw,14px) system-ui}
+#ve-combat .os-board button:hover{box-shadow:inset 0 0 0 2px #fff}
+#ve-combat .os-board .os-zero{box-shadow:inset 0 0 0 2px #5ae0de}
+#ve-combat .os-board .os-hot{background:#ffad42;color:#13233b}
+#ve-combat .os-board .os-target{background:#54e1ca;color:#142137}
+#ve-combat .os-board .os-warn{background:#fcdf81;color:#172848}
+#ve-combat .os-board .os-gap{background:#10192c;color:#ddd}
+#ve-combat .os-editor .cw-row{margin:8px 0}
+.cw-rooms details{padding:10px;border:1px solid currentColor;border-radius:8px;margin:8px 0}
+.cw-rooms summary{cursor:pointer;font-weight:700}
+.cw-rooms .cw-fields label:has(input[type=checkbox]){display:flex;align-items:center;flex-direction:row;gap:7px}
+.cw-rooms input[type=checkbox]{width:16px;min-height:16px;margin:0}
+.cw-rooms .cw-row{flex-wrap:wrap;overflow-wrap:anywhere}

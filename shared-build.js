@@ -257,17 +257,25 @@ function rewrite(entry,aliases){
  const marker=/(\benemy_packages\s*=\s*\{)([^{}]*)(\}\s*,\s*obstacles\s*=\s*\{)/g;
  const found=[...entry.matchAll(marker)];
  if(found.length!==1||!entry.includes('pairs(encounter_info.enemy_packages)')||!entry.includes('Engine.requires_character(package)'))throw Error('Unrecognized battle registration format.');
- if(aliases.includes('BlizzardMan')&&!entry.includes('character.blizzard_attack')){
-  const marker='mutator:mutate(function (character)';
-  if(entry.split(marker).length!==2)throw Error('Use the matching BlizzardMan server runtime.');
-  entry=entry.replace(marker,marker+'\n'+"                    if enemy_info.name == \"BlizzardMan\" then\n                        character.blizzard_attack = tonumber(enemy_info.attack_multiplier) or 1\n                        character.blizzard_defense = tonumber(enemy_info.defense_multiplier) or 1\n                    end\n");
+ if(aliases.includes('BlizzardMan')&&!entry.includes('[EZFX][BLIZZARD_MODIFIERS_FAILED]')){
+  entry=entry.replace(/\r\n/g,'\n').replace("                    if enemy_info.name == \"BlizzardMan\" then\n                        character.blizzard_attack = tonumber(enemy_info.attack_multiplier) or 1\n                        character.blizzard_defense = tonumber(enemy_info.defense_multiplier) or 1\n                    end",'');
+  const anchor="                    if effects_session then\n                        local applied, why = pcall(effects_session.enemy";
+  if(entry.includes('character.blizzard_attack')||entry.split(anchor).length!==2)throw Error('Use the matching BlizzardMan server runtime.');
+  entry=entry.replace(anchor,"                    -- Optional mod fields must never block HP, facing or sprite setup.\n                    if enemy_info.name == \"BlizzardMan\" then\n                        local attack = tonumber(enemy_info.attack_multiplier) or 1\n                        local defense = tonumber(enemy_info.defense_multiplier) or 1\n                        if attack ~= 1 or defense ~= 1 then\n                            local ok, why = pcall(function()\n                                if attack ~= 1 then character.blizzard_attack = attack end\n                                if defense ~= 1 then character.blizzard_defense = defense end\n                            end)\n                            if not ok then print('[EZFX][BLIZZARD_MODIFIERS_FAILED]', tostring(why)) end\n                        end\n                    end\n"+anchor);
  }
- if(aliases.includes('BlizzardMan')&&!entry.includes('character.blizzard_frame_scaling')){
-  const start=entry.indexOf('local function install_enemy_sprite_scale_monitor(character, enemy_info)');
-  const marker='        if scale == 1 then return end';
-  const at=entry.indexOf(marker,start);
-  if(start<0||at<0)throw Error('Use the matching BlizzardMan scale runtime.');
-  entry=entry.slice(0,at)+"        if alias == 'BlizzardMan' and character.blizzard_frame_scaling then\n            character.blizzard_scale = scale\n            print('[EZDBG][CLIENT][BLIZZARD_SCALE]', 'factor', scale)\n            return\n        end\n"+entry.slice(at);
+ if(aliases.includes('BlizzardMan')){
+  // Imported runtimes may still short-circuit before component registration.
+  entry=entry.replace(/^ *if alias == 'BlizzardMan' and character\.blizzard_frame_scaling then\r?\n *character\.blizzard_scale = scale\r?\n *print\(.*BLIZZARD_SCALE.*\)\r?\n *return\r?\n *end\r?\n/m,'');
+  if(entry.includes('character.blizzard_frame_scaling'))throw Error('Unrecognized BlizzardMan scale override.');
+  if(!entry.includes("if not native_frames and alias == 'BlizzardMan'")){
+   const anchor=/^        local render_multiplier = 2\r?\n        local native_widths/m;
+   if(!anchor.test(entry))throw Error('Use the matching shared scale monitor.');
+   entry=entry.replace(anchor,`        -- Without server frame metadata, ignore the uncropped texture at spawn.
+        if not native_frames and alias == 'BlizzardMan' then
+            native_frames = {{144,100}}
+        end
+$&`);
+  }
  }
  if(aliases.includes('BlizzardMan')&&!entry.includes('ensure_liberation_spawn')){
   const anchor='    local effect_names = {}';
@@ -299,9 +307,11 @@ async function build({selection,assets,only=false,write,progress=()=>{},limitPre
    const bytes=await entry.bytes();
    const zip=await readZip(bytes,name);
    const src=await zip.file('entry.lua')?.async('string');
-   if(src?.includes('com.visualencounters.char.BlizzardManBN5')&&zip.file('BlizzardMan/frames/bn5_0.png')){
-    const body=await zip.file('BlizzardMan/entry.lua')?.async('string');
-    if(body?.includes('blizzard_frame_scaling')||!body?.includes('local pose,advanceBody=player(self,body,"battle.animation")'))return bytes;
+   const required=['entry.lua','battle.png','battle.animation','fx.png','fx.animation'];
+   if(src?.includes('com.visualencounters.char.BlizzardManBN5')&&
+      required.every(file=>zip.file('BlizzardMan/'+file))){
+    const body=await zip.file('BlizzardMan/entry.lua').async('string');
+    if(!body.includes('blizzard_frame_scaling')&&body.includes('fx.png')&&body.includes('battle.png'))return bytes;
    }
    if(!src?.includes('com.visualencounters.char.BlizzardMan'))throw Error('Unrecognized BlizzardMan provider. Check the imported ZIP.');
   }else if(entry)return entry.bytes();

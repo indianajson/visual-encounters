@@ -14,7 +14,7 @@ const attack=a.newAttack();
 attack.phases=[
  {shape:[[1]],duration:0.1,animation_prefix:'WAVE',sfx:{on_start:'/server/assets/sfx/start.ogg'}},
  {shape:[[1,1]],duration:0.2,animation_prefix:'WAVE',movement_mode:'smooth',sfx:{on_middle:'/server/assets/sfx/middle.ogg'}},
- {shape:[[1,1,1]],duration:0.3,animation_prefix:'BURST',movement_mode:'instant',wait_for_animation:true,linger_until_contact:true,max_wait_seconds:1, pierce_players:false,contact_effect:'piranha_impact',contact_animation_prefix:'HIT',spawn_bot_template:'Mettaur',spawn_bot_count:2,sfx:{on_end:'/server/assets/sfx/end.ogg',on_contact:'/server/assets/sfx/hit.ogg'}}
+ {shape:[[1,1,1]],duration:0.3,animation_prefix:'BURST',movement_mode:'instant',wait_for_animation:true,linger_until_contact:true,max_wait_seconds:1, pierce_players:false,contact_effect:'arrow_impact',contact_animation_prefix:'HIT',spawn_bot_template:'Mettaur',spawn_bot_count:2,sfx:{on_end:'/server/assets/sfx/end.ogg',on_contact:'/server/assets/sfx/hit.ogg'}}
 ];
 const validated=a.validate('Wave_Test',attack);
 assert.equal(validated.phases.length,3);

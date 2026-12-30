@@ -26,7 +26,7 @@ return function(AttackTemplates)
             }, {
                 animation_prefix = "BURST",
                 contact_animation_prefix = "HIT",
-                contact_effect = "piranha_impact",
+                contact_effect = "arrow_impact",
                 duration = 0.3,
                 linger_until_contact = true,
                 max_wait_seconds = 1,
