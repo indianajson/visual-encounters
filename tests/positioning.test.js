@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 global.window={}; require('../combat-editor.js');
 const {resolve,catalog}=window.VECombat;
-assert.equal(Object.keys(catalog.base).length,15);
+assert.equal(Object.keys(catalog.base).length,28);
 assert.equal(Object.keys(catalog.bots).length,131);
 for(const name of Object.keys(catalog.base))assert(resolve({'Base Attack':name}).stages.length);
 const a={'Base Attack':'Swordy','OW Follow Up':'AirMan'};

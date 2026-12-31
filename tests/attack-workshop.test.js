@@ -8,8 +8,8 @@ const a=sandbox.window.VisualEncountersAttackWorkshop;
 assert(a,'exposed workshop');
 assert.equal(a.suffixes.length,8);
 assert.equal(Object.keys(a.facing).length,8);
-assert.equal(Object.keys(a.seeds).length,16);
-for(const name of ['Legacy_Quaker','Legacy_Cannodumb','Legacy_Bladia','Legacy_Mettaur','Legacy_Piranha','Legacy_Swordy'])assert(a.seeds[name],name);
+assert.equal(Object.keys(a.seeds).length,29);
+for(const name of ['Quaker_V1','Cannodumb_V1','Legacy_Bladia','Legacy_Mettaur','Piranha_V1','Legacy_Swordy'])assert(a.seeds[name],name);
 const attack=a.newAttack();
 attack.phases=[
  {shape:[[1]],duration:0.1,animation_prefix:'WAVE',sfx:{on_start:'/server/assets/sfx/start.ogg'}},

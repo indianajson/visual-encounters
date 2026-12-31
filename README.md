@@ -62,7 +62,7 @@ The optional Tiled project is based on the supplied CyberSpace project. Use it i
 ## How the choices interact
 
 - Empty attack slots keep the existing Lua turn. Restore native turn clears the local attack links and AI override. Check inherited defaults and panel overrides as well.
-- Auto uses the bot's compatible movement unless a bot movement override is set. This affects older linked attacks too. Choose Profile for the old attack-driven movement. The library's 15 base copies start in Profile mode.
+- Auto uses the bot's compatible movement unless a bot movement override is set. This affects older linked attacks too. Choose Profile for the old attack-driven movement. The library's 28 base copies start in Profile mode.
 - Ambush checks the tile above the target, then the left. Adjacent also checks below and right. These warps default to a ten-tile detection range and return when the starting tile is still free. Target anchors the first row on the target with default range two. Detection measures the larger axis distance. Zero inherits.
 - Stationary stays put. Approach, Reposition and Align use legal enemy territory with up to three movement tiles. A zero movement budget prevents ordinary movement. Special warps use detection range instead. Explicit positioning overrides inherited movement mode.
 - A follow-up appends one preset's strike stages at the same origin and facing. Each part normally hits a given player once. A linked strike uses patterned effects and does not run the native bot's entire script, including Roll's separate heal or bespoke body animation sequence. The preview shows local masks, not a simulation of terrain.
